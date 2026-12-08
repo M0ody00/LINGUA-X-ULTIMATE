@@ -7,9 +7,10 @@ apply from: 'phonemes.gradle'
 
 // Opt-in until Android runtime and update checks pass for the optimized candidate.
 if (providers.gradleProperty('optimizeSize').orNull == 'true') {
+    final File defaultRules = android.getDefaultProguardFile('proguard-android-optimize.txt')
     android.buildTypes.release {
         minifyEnabled true
         shrinkResources true
-        proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-size.pro'
+        proguardFiles defaultRules, file('proguard-size.pro')
     }
 }
