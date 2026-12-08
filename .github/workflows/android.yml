@@ -34,6 +34,7 @@ jobs:
       - name: Regression tests
         run: |
           node test-core.cjs
+          node tests/backup-roundtrip.cjs
           node scripts/test-webview-policy.cjs
           node test-local-tutor.cjs
           node tests/phoneme-ui.cjs
@@ -78,7 +79,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 36]
+        api: [29, 30, 36]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7

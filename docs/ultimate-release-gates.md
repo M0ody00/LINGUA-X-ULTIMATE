@@ -9,6 +9,7 @@ Do not overwrite the last public preview, label an internal candidate "Ultimate"
 | Pronunciation | Demonstrate on-device acoustically derived phone alignment/scoring on explicitly supported languages with reference recordings and held-out examples. Transcription similarity and audio signal diagnostics are separate features, never phoneme accuracy. |
 | Camera and audio | On installed Android builds, pass live camera capture, gallery, cancel/denied permission, local labeling, translation handoff, microphone capture, signal analysis, background/return and denied microphone permission. |
 | Compatibility and privacy | Build from the exact release commit. Verify APK signature, Android 10/11 + current Android, install/launch/offline flows, no data loss upgrading an existing install, correct UI insets, and no unaudited lint warnings. Keep the earlier install available until signing/key continuity has been proved. |
+| Backup and restore | Complete a lesson, set a preference and save a custom lesson; export through the Android file picker and restore on a disposable clean install. Verify academy, phrases, skills, settings and custom content. Test legacy and invalid files. Process relaunch alone does not prove restoration. |
 | Experience | Benchmark completion time and correctness for onboarding, first Arabic-guided lesson, and review against named alternatives on comparable hardware; no blanket "best" claim unsupported by data. |
 
 To check evidence: `node scripts/ultimate-gate.cjs verified-release-evidence.json <full-commit-sha>`.

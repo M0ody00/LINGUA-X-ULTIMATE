@@ -25,6 +25,7 @@ function failedChecks(report, commit) {
     ['phonemeScoring', 'Acoustic phoneme evaluation'],
     ['cameraAndMic', 'Native camera/mic behavior'],
     ['upgradeData', 'Progress preservation and update signing'],
+    ['backupRestore', 'Backup export and restore to a clean install'],
     ['privacyAndLint', 'Privacy review and lint triage'],
     ['experienceBenchmarks', 'Experience benchmarks']
   ]) if (!r[feature] || r[feature].passed !== true || !refs(r[feature].evidence))

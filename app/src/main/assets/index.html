@@ -20,9 +20,103 @@ else if(page==='dictionary'||page==='listening'){h=head(page==='dictionary'?'ق�
 else if(page==='pronounce'){let i=CATS[1][2][dialogIndex%CATS[1][2].length];h=head('مختبر النطق','استمع ثم كرر. التفريغ الصوتي يعتمد على خدمة الجهاز.')+`<div class="card center"><div class="foreign" dir="auto">${esc(L().phrases[i])}</div><p>${esc(B().phrases[i])}</p>${btn('🔊 استمع',`speak(${i})`)}<p>${btn('🎙️ تحدث',`recognize(${i})`,true)}</p><div id="speechResult" class="notice">سيظهر النص الذي تم التعرف عليه هنا، وليس تقييمًا صوتيًا دقيقًا.</div><p>${btn('عبارة جديدة','dialogIndex++;render()')}</p></div>`}
 else if(page==='dialog'){const scenarios=[['☕ في المقهى',[0,19,20,22,4]],['🏨 في الفندق',[0,25,26,4]],['👨‍🍳 في المطبخ',[30,31,32,33,47]],['💼 في مقابلة عمل',[0,27,28,29,13]]];let s=scenarios[dialogIndex%scenarios.length];h=head('محاكاة المواقف','سيناريوهات موجهة، وليست محادثات AI مفتوحة.')+`<div class="card"><div class="row"><strong>${s[0]}</strong><button onclick="dialogIndex++;render()">موقف آخر</button></div>${s[1].map((i,n)=>`<div class="phrase"><span class="tag">${n%2?'أنت · You':'الموقف · Prompt'}</span><div class="row"><div><strong dir="auto">${esc(L().phrases[i])}</strong><div class="small" dir="auto">${esc(B().phrases[i])}</div></div><button onclick="speak(${i})" aria-label="استمع">🔊</button></div></div>`).join('')}${btn('تدرب على عبارات الموقف',`startQuiz(${JSON.stringify(s[1])},'choice')`,true)}</div>`}
 else if(page==='stats'){let rs=all().map(rec),n=rs.reduce((a,r)=>a+r.n,0),c=rs.reduce((a,r)=>a+r.correct,0);h=head('تقدمك الشخصي','مقاييس تدريبية محلية وليست شهادة مستوى')+`<div class="grid"><div class="card"><div class="stat">${learned()}/48</div><span class="muted">عبارات في المراجعة</span></div><div class="card"><div class="stat">${n?Math.round(c/n*100):0}%</div><span class="muted">دقة الإجابات والتقييم الذاتي</span></div><div class="card"><div class="stat">${st.xp}</div><span class="muted">إجمالي نقاط XP</span></div><div class="card"><div class="stat">${st.days.length}</div><span class="muted">أيام نشاط إجمالية</span></div></div><div class="card"><strong>تقدم المسارات</strong>${CATS.map(c=>`<div class="row"><span>${c[0]} ${c[1]}</span><span>${c[2].filter(i=>rec(i).box>0).length}/${c[2].length}</span></div><div class="bar"><span style="width:${c[2].filter(i=>rec(i).box>0).length/c[2].length*100}%"></span></div>`).join('')}</div>`}
-else if(page==='settings'){h=head('الإعدادات','خصص تجربتك واحتفظ بتقدمك')+`<div class="card"><label>لغة معاني العبارات</label><select onchange="setBase(this.value)">${Object.entries(DATA).map(([k,l])=>`<option value="${k}" ${k===st.base?'selected':''}>${l.ar}</option>`).join('')}</select><label>هدف التعلم</label><select onchange="update('goal',this.value)">${['محادثة','السفر','العمل','المطبخ','التعلم العام'].map(v=>`<option ${st.goal===v?'selected':''}>${v}</option>`).join('')}</select><label>هدف الوقت اليومي بالدقائق</label><select onchange="update('minutes',+this.value)">${[5,10,15,20,30,45,60].map(v=>`<option ${st.minutes===v?'selected':''}>${v}</option>`).join('')}</select><label>المظهر</label><select onchange="update('theme',this.value)"><option value="dark" ${st.theme==='dark'?'selected':''}>داكن</option><option value="light" ${st.theme==='light'?'selected':''}>فاتح</option></select><label>حجم الخط: ${st.font}</label><input type="range" min="14" max="23" value="${st.font}" onchange="update('font',+this.value)"><label>سرعة النطق: ${st.rate}</label><input type="range" min="0.5" max="1.2" step="0.05" value="${st.rate}" onchange="update('rate',+this.value)"></div><div class="card"><strong>البيانات والخصوصية</strong><p class="muted">التقدم محفوظ محليًا. الصوت يعتمد على محرك الجهاز وقد يستخدم الإنترنت. النسخ الاحتياطي يحفظ الإعدادات والتقدم.</p>${btn('تصدير نسخة احتياطية','exportData()')}<label for="backup" style="margin-top:12px">استعادة نسخة احتياطية</label><input type="file" id="backup" accept="application/json,.json" onchange="importData(this.files[0])"></div><div class="card"><strong>LINGUA X · 1.2 Extended Preview</strong><p class="small">15 حزمة تأسيسية × 48 عبارة، وأدوات تعليمية موسعة. المناهج الكاملة والمدرس التوليدي والترجمة الحرة غير مكتملة.</p></div>`} $('app').innerHTML=h}
+else if(page==='settings'){h=head('الإعدادات','خصص تجربتك واحتفظ بتقدمك')+`<div class="card"><label>لغة معاني العبارات</label><select onchange="setBase(this.value)">${Object.entries(DATA).map(([k,l])=>`<option value="${k}" ${k===st.base?'selected':''}>${l.ar}</option>`).join('')}</select><label>هدف التعلم</label><select onchange="update('goal',this.value)">${['محادثة','السفر','العمل','المطبخ','التعلم العام'].map(v=>`<option ${st.goal===v?'selected':''}>${v}</option>`).join('')}</select><label>هدف الوقت اليومي بالدقائق</label><select onchange="update('minutes',+this.value)">${[5,10,15,20,30,45,60].map(v=>`<option ${st.minutes===v?'selected':''}>${v}</option>`).join('')}</select><label>المظهر</label><select onchange="update('theme',this.value)"><option value="dark" ${st.theme==='dark'?'selected':''}>داكن</option><option value="light" ${st.theme==='light'?'selected':''}>فاتح</option></select><label>حجم الخط: ${st.font}</label><input type="range" min="14" max="23" value="${st.font}" onchange="update('font',+this.value)"><label>سرعة النطق: ${st.rate}</label><input type="range" min="0.5" max="1.2" step="0.05" value="${st.rate}" onchange="update('rate',+this.value)"></div><div class="card"><strong>البيانات والخصوصية</strong><p class="muted">التقدم محفوظ محليًا. الصوت يعتمد على محرك الجهاز وقد يستخدم الإنترنت. النسخة الجديدة تحفظ الإعدادات وتقدم الأكاديمية والعبارات والمهارات ودروسك وحزمك المستوردة. الاستعادة تستبدل البيانات التي يتضمنها الملف؛ احفظ نسخة من تقدمك الحالي أولًا. بيانات الاتصال ونموذج المدرس لا يدخلان في النسخة.</p>${btn('تصدير نسخة احتياطية','exportData()')}<label for="backup" style="margin-top:12px">استعادة نسخة احتياطية</label><input type="file" id="backup" accept="application/json,.json" onchange="importData(this.files[0])"></div><div class="card"><strong>LINGUA X · 1.2 Extended Preview</strong><p class="small">15 حزمة تأسيسية × 48 عبارة، وأدوات تعليمية موسعة. المناهج الكاملة والمدرس التوليدي والترجمة الحرة غير مكتملة.</p></div>`} $('app').innerHTML=h}
 function all(){return L().phrases.map((_,i)=>i)}function langTiles(q){return Object.entries(DATA).filter(([k,l])=>k!==st.base&&(l.ar+' '+l.name+' '+k).toLowerCase().includes(q.toLowerCase())).map(([k,l])=>tile(l.flag,l.ar,l.name+(k===st.lang?' · الحالية':''),`setLang('${k}')`)).join('')||'<p>لا توجد نتائج</p>'}function filterLanguages(q){$('languageGrid').innerHTML=langTiles(q)}function openCat(i){cat=i;cardIndex=0;showMeaning=false;go('cards')}function moveCard(n){cardIndex=Math.max(0,Math.min(CATS[cat][2].length-1,cardIndex+n));showMeaning=false;render()}function rateCard(ok){mark(CATS[cat][2][cardIndex],ok);if(cardIndex===CATS[cat][2].length-1)go('lessons');else moveCard(1)}function shuffle(a){a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}function startQuiz(ids,mode){if(!ids.length){alert('لا توجد عبارات مستحقة الآن. تعلم عبارات جديدة أولًا.');return}quiz={ids:shuffle(ids).slice(0,10),pos:0,correct:0,mode};setupQuestion();go('quiz')}function setupQuestion(){quiz.answered=false;let i=quiz.ids[quiz.pos];if(i===undefined)return;let seen=new Set([B().phrases[i]]);let other=[];for(let j of shuffle(all().filter(j=>j!==i))){if(!seen.has(B().phrases[j])&&L().phrases[j]!==L().phrases[i]){seen.add(B().phrases[j]);other.push(j)}if(other.length===3)break}quiz.options=shuffle([i,...other])}function finishAnswer(ok){if(quiz.answered)return;quiz.answered=true;quiz.ok=ok;if(ok)quiz.correct++;mark(quiz.ids[quiz.pos],ok);render()}function checkQuiz(j){let i=quiz.ids[quiz.pos];finishAnswer(j===i||L().phrases[j]===L().phrases[i])}function norm(s){return s.normalize('NFKC').toLocaleLowerCase(L().locale).replace(/[\p{P}\p{Z}\s]/gu,'')}function checkWrite(){finishAnswer(norm($('typed').value)===norm(L().phrases[quiz.ids[quiz.pos]]))}function nextQuiz(){quiz.pos++;setupQuestion();render()}function phraseList(){return all().filter(i=>(L().phrases[i]+' '+B().phrases[i]).toLowerCase().includes(dictQuery.toLowerCase())).map(i=>`<div class="phrase row"><div><strong dir="auto">${esc(L().phrases[i])}</strong><div class="small" dir="auto">${esc(B().phrases[i])}</div></div><button onclick="speak(${i})" aria-label="استمع">🔊</button></div>`).join('')||'<p>لا توجد نتائج</p>'}function drawDictionary(){$('phraseList').innerHTML=phraseList()}function update(k,v){st[k]=v;save();render()}
-function recognize(i){if(window.Android&&Android.recognize){Android.recognize(L().locale,i);return}let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('speechResult').textContent='التعرف الصوتي غير متاح. استخدم الاستماع والتكرار.';return}try{let r=new SR();r.lang=L().locale;r.onresult=e=>speechFeedback(e.results[0][0].transcript,i);r.onerror=()=>{$('speechResult').textContent='تعذر التعرف على الصوت؛ تحقق من الإذن والخدمة.'};r.start()}catch(e){$('speechResult').textContent='تعذر تشغيل خدمة الصوت.'}}function speechFeedback(t,i){let el=$('speechResult');if(el)el.textContent='النص المتعرف عليه: '+t+' | '+(norm(t)===norm(L().phrases[i])?'مطابقة نصية':'قارن بالنص المطلوب؛ ليست درجة نطق.')}function exportData(){let text=JSON.stringify(st,null,2);if(window.Android&&Android.exportData){Android.exportData(text);return}let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download='linguax-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}async function importData(f){if(!f)return;try{let v=JSON.parse(await f.text());if(!DATA[v.lang]||!DATA[v.base]||v.lang===v.base||!v.records||typeof v.records!=='object'||!Array.isArray(v.days)||!v.days.every(x=>typeof x==='string')||!Number.isFinite(v.xp)||v.xp<0)throw Error();let records={};for(let [k,r] of Object.entries(v.records)){let [l,i]=k.split(':');if(!DATA[l]||!/^\d+$/.test(i)||+i>=48||!r||!['n','correct','box','due'].every(k=>Number.isFinite(r[k])&&r[k]>=0)||r.box>5||r.correct>r.n)throw Error();records[k]=r}st={...defaults,lang:v.lang,base:v.base,records,days:v.days,xp:v.xp,goal:typeof v.goal==='string'?v.goal:defaults.goal,theme:v.theme==='light'?'light':'dark',font:Math.max(14,Math.min(23,Number(v.font)||16)),rate:Math.max(.5,Math.min(1.2,Number(v.rate)||.85)),minutes:[5,10,15,20,30,45,60].includes(v.minutes)?v.minutes:20};save();go('home')}catch(e){alert('ملف النسخة الاحتياطية غير صالح')}}render();
+function recognize(i){if(window.Android&&Android.recognize){Android.recognize(L().locale,i);return}let SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR){$('speechResult').textContent='التعرف الصوتي غير متاح. استخدم الاستماع والتكرار.';return}try{let r=new SR();r.lang=L().locale;r.onresult=e=>speechFeedback(e.results[0][0].transcript,i);r.onerror=()=>{$('speechResult').textContent='تعذر التعرف على الصوت؛ تحقق من الإذن والخدمة.'};r.start()}catch(e){$('speechResult').textContent='تعذر تشغيل خدمة الصوت.'}}function speechFeedback(t,i){let el=$('speechResult');if(el)el.textContent='النص المتعرف عليه: '+t+' | '+(norm(t)===norm(L().phrases[i])?'مطابقة نصية':'قارن بالنص المطلوب؛ ليست درجة نطق.')}const BACKUP_LIMIT=4*1024*1024;
+const backupOwn=(obj,key)=>Object.prototype.hasOwnProperty.call(obj,key);
+function backupObject(x){return x!==null&&typeof x==='object'&&!Array.isArray(x)}
+function backupEntries(x){if(!backupObject(x))throw Error('invalid object');return Object.entries(x)}
+function backupCount(n){return Number.isSafeInteger(n)&&n>=0}
+function backupIndex(s,n){return typeof s==='string'&&/^(0|[1-9]\d*)$/.test(s)&&+s<n}
+function backupText(s,max){return typeof s==='string'&&s.length<=max}
+function validateBackup(raw){
+  if(!backupObject(raw))throw Error('invalid backup');
+  const modern=backupOwn(raw,'format');
+  if(modern&&(raw.format!=='linguax-backup'||raw.version!==2))throw Error('unsupported version');
+  const v=modern?raw.state:raw;
+  const packs={};
+  if(modern)for(const [code,phrases] of backupEntries(raw.packs)){
+    if(!worldCodes.includes(code)||builtInCodes.has(code)||!Array.isArray(phrases)||phrases.length!==48||
+       !phrases.every(x=>backupText(x,499)&&x.trim()))throw Error('invalid phrase pack');
+    packs[code]=phrases.map(x=>x.trim());
+  }
+  const hasLang=c=>typeof c==='string'&&(builtInCodes.has(c)||backupOwn(modern?packs:custom,c));
+  if(!backupObject(v)||!hasLang(v.lang)||!hasLang(v.base)||v.lang===v.base||
+     !Array.isArray(v.days)||!v.days.every(x=>backupText(x,40))||!backupCount(v.xp))throw Error('invalid state');
+  const records={};
+  for(const [key,r] of backupEntries(v.records)){
+    const parts=key.split(':');
+    if(parts.length!==2||!hasLang(parts[0])||!backupIndex(parts[1],48)||!backupObject(r)||
+       ![r.n,r.correct,r.box,r.due].every(backupCount)||r.correct>r.n||r.box>5)throw Error('invalid phrase progress');
+    records[key]={n:r.n,correct:r.correct,box:r.box,due:r.due};
+  }
+  const state={...defaults,lang:v.lang,base:v.base,records,days:v.days,xp:v.xp,
+    goal:['محادثة','السفر','العمل','المطبخ','التعلم العام'].includes(v.goal)?v.goal:defaults.goal,level:backupText(v.level,80)?v.level:defaults.level,
+    theme:v.theme==='light'?'light':'dark',font:Math.max(14,Math.min(23,Number(v.font)||16)),
+    rate:Math.max(.5,Math.min(1.2,Number(v.rate)||.85)),minutes:[5,10,15,20,30,45,60].includes(v.minutes)?v.minutes:20};
+  if(!modern)return {state};
+  const progress={},lessons={},stats={};
+  for(const [key,done] of backupEntries(raw.courseProgress)){
+    const [lang,level,id,...rest]=key.split(':');
+    const rows=backupOwn(builtInCurricula,lang)&&courseLevelList.includes(level)?builtInCurricula[lang].lessons.filter(r=>r[0]===level):[];
+    if(rest.length||done!==true||!backupIndex(id,rows.length))throw Error('invalid academy progress');
+    progress[key]=true;
+  }
+  for(const [key,lesson] of backupEntries(raw.lessons)){
+    const [lang,level,id,...rest]=key.split(':');
+    if(rest.length||!worldCodes.includes(lang)||!courseLevelList.includes(level)||!backupIndex(id,syllabusTopics[level].length)||
+       !backupText(lesson,30000)||lesson.trim().length<100)throw Error('invalid stored lesson');
+    lessons[key]=lesson.trim();
+  }
+  for(const [key,stat] of backupEntries(raw.skills)){
+    const [lang,mode,...rest]=key.split(':');
+    if(rest.length||!hasLang(lang)||!['choice','listen','write'].includes(mode)||!backupObject(stat)||
+       ![stat.n,stat.c].every(backupCount)||stat.c>stat.n)throw Error('invalid skill progress');
+    stats[key]={n:stat.n,c:stat.c};
+  }
+  return {state,packs,progress,lessons,stats};
+}
+function exportData(){
+  try{
+    const text=JSON.stringify({format:'linguax-backup',version:2,state:st,packs:custom,courseProgress:courseHistory,
+      lessons:savedCourses,skills});
+    if(new TextEncoder().encode(text).length>BACKUP_LIMIT)throw Error('large backup');
+    const native=bridge();if(native&&native.exportData){native.exportData(text);return}
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));
+    a.download='linguax-backup.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  }catch(e){alert('تعذّر إنشاء نسخة احتياطية ضمن الحد المسموح (٤ ميجابايت).')}
+}
+async function importData(f){
+  if(!f)return false;
+  try{
+    if(f.size>BACKUP_LIMIT)throw Error('large backup');
+    const text=await f.text();
+    if(new TextEncoder().encode(text).length>BACKUP_LIMIT)throw Error('large backup');
+    const v=validateBackup(JSON.parse(text));
+    const writes=[[STORE,v.state]];
+    if(v.packs)writes.push([PKEY,v.packs],[courseHistoryKey,v.progress],[COURSE_STORE,v.lessons],[skillStore,v.stats]);
+    const changes=writes.map(([key,value])=>[key,localStorage.getItem(key),JSON.stringify(value)]);
+    const completed=[];
+    try{
+      for(const [key,before,after] of changes){
+        localStorage.setItem(key,after);completed.push([key,before]);
+      }
+    }catch(e){
+      for(const [key,before] of completed.reverse()){
+        if(before==null)localStorage.removeItem(key);else localStorage.setItem(key,before);
+      }
+      throw e;
+    }
+    if(v.packs){
+      for(const code of Object.keys(custom))if(!builtInCodes.has(code))delete DATA[code];
+      custom=v.packs;for(const [code,phrases] of Object.entries(custom))installPack(code,phrases,false);
+      courseHistory=v.progress;savedCourses=v.lessons;skills=v.stats;
+    }
+    st=v.state;planLang=st.lang;planUnit=0;quiz=null;cardIndex=0;dialogIndex=0;courseAnswer='';
+    go('home');return true;
+  }catch(e){alert('تعذّرت الاستعادة. تحقّق من ملف النسخة الاحتياطية والمساحة المتاحة.');return false}
+}
+render();
 
 const grammarBank={
 en:[["I am / You are","فعل be يتغير مع الفاعل. I am؛ you/we/they are؛ he/she/it is.","I am a chef."],["Questions","ضع do/does قبل الفاعل مع الأفعال العادية. مع be قدّم الفعل.","Do you speak English?"],["Polite requests","استخدم would like أو could لتقديم طلب مهذب.","I would like some water."]],
@@ -289,7 +383,7 @@ function phonemeFeedback(text,error){phonemeResult=error||text;if($('phonemeResu
 function audioNow(){if(bridge()){ $('audioResult').textContent='جارٍ التسجيل…';bridge().audio()}else notify('تحتاج Android')}
 function audioFeedback(t,e){audioResult=e||t;if($('audioResult'))$('audioResult').textContent=audioResult}
 const prevRender=render;
-render=function(){let pages={world:worldPage,course:coursePage,ai:aiPage,translate:translationPage,camera:cameraPage,audio:audioPage};if(pages[page]){apply();nav();$('app').innerHTML=pages[page]();return}prevRender();if(page==='home'){$('app').innerHTML=$('app').innerHTML.replace('15 لغة مدمجة',Object.keys(DATA).length+' حزمة جاهزة').replace('<div class="grid">','<div class="card"><h2>🌐 أكاديمية العالم</h2><div class="grid">'+tile('🌍','مكتبة اللغات',worldCodes.length+' لغة في الكتالوج',"go(\'world\')")+tile('📚','مسار CEFR',Object.keys(builtInCurricula).length+' لغات · دروس A1–C2',"go(\'course\')")+tile('🤖','مدرس توليدي','اتصال اختياري',"go(\'ai\')")+tile('📷','الكاميرا','تعرف محلي',"go(\'camera\')")+tile('🔤','الترجمة','نماذج قابلة للتنزيل',"go(\'translate\')")+tile('🎙️','تحليل صوتي','قياسات إشارة',"go(\'audio\')")+'</div></div><div class="grid">')}if(page==='languages')$('app').innerHTML=btn('فتح كتالوج '+worldCodes.length+' لغة',"go('world')",true)+$('app').innerHTML;if(page==='pronounce')$('app').innerHTML+=btn('تحليل الإشارة الصوتية',"go('audio')")};
+render=function(){let pages={world:worldPage,course:coursePage,ai:aiPage,translate:translationPage,camera:cameraPage,audio:audioPage};if(pages[page]){apply();nav();$('app').innerHTML=pages[page]();return}prevRender();if(page==='home'){$('app').innerHTML=$('app').innerHTML.replace('15 لغة مدمجة',Object.keys(DATA).length+' حزمة جاهزة').replace('<div class="grid">','<div class="card"><h2>🌐 أكاديمية العالم</h2><p class="small">'+Object.keys(builtInCurricula).length+' لغات · دروس A1–C2</p>'+btn('فتح دروس الأكاديمية',"go('course')",true)+'<div class="grid">'+tile('🌍','مكتبة اللغات',worldCodes.length+' لغة في الكتالوج',"go(\'world\')")+tile('🤖','مدرس توليدي','اتصال اختياري',"go(\'ai\')")+tile('📷','الكاميرا','تعرف محلي',"go(\'camera\')")+tile('🔤','الترجمة','نماذج قابلة للتنزيل',"go(\'translate\')")+tile('🎙️','تحليل صوتي','قياسات إشارة',"go(\'audio\')")+'</div></div><div class="grid">')}if(page==='languages')$('app').innerHTML=btn('فتح كتالوج '+worldCodes.length+' لغة',"go('world')",true)+$('app').innerHTML;if(page==='pronounce')$('app').innerHTML+=btn('تحليل الإشارة الصوتية',"go('audio')")};
 render();
 
 

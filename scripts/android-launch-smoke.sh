@@ -14,16 +14,25 @@ while [[ $("${adb[@]}" shell getprop sys.boot_completed | tr -d '\r') != 1 ]]; d
 done
 "${adb[@]}" shell input keyevent 82 || true
 # These commands only affect the disposable emulator, never a handset.
+# Confirm there's no default network; the saved SIM preference can still be on.
+if ! "${adb[@]}" shell cmd connectivity airplane-mode enable; then
+  "${adb[@]}" shell settings put global airplane_mode_on 1
+  "${adb[@]}" shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+fi
 "${adb[@]}" shell svc wifi disable
 "${adb[@]}" shell svc data disable
-for _ in {1..20}; do
+for _ in {1..30}; do
   wifi=$("${adb[@]}" shell settings get global wifi_on | tr -d '\r')
-  data=$("${adb[@]}" shell settings get global mobile_data | tr -d '\r')
-  [[ "$wifi" == 0 && "$data" == 0 ]] && break
+  air=$("${adb[@]}" shell settings get global airplane_mode_on | tr -d '\r')
+  "${adb[@]}" shell dumpsys connectivity > "$out/connectivity.txt"
+  if [[ "$wifi" == 0 && "$air" == 1 ]] && grep -iqE 'Active default network:[[:space:]]*(none|null)([[:space:]]|$)' "$out/connectivity.txt"; then
+    break
+  fi
   sleep 1
 done
-printf 'wifi=%s\nmobile_data=%s\n' "$wifi" "$data" | tee "$out/connectivity.txt"
-[[ "$wifi" == 0 && "$data" == 0 ]]
+printf 'wifi=%s\nairplane_mode=%s\n' "$wifi" "$air"
+grep -i 'Active default network:' "$out/connectivity.txt" || true
+[[ "$wifi" == 0 && "$air" == 1 ]] && grep -iqE 'Active default network:[[:space:]]*(none|null)([[:space:]]|$)' "$out/connectivity.txt" || exit 1
 "${adb[@]}" install -t "$apk"
 "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/start.txt"
 grep -q 'Status: ok' "$out/start.txt"
@@ -43,7 +52,7 @@ except (ET.ParseError, OSError):
     sys.exit(1)
 points = []
 for node in root.iter("node"):
-    labels = [node.get(k, "").strip() for k in ("text", "content-desc")]
+    labels = [re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", node.get(k, "")).strip() for k in ("text", "content-desc")]
     if not any(target == label if match == "exact" else target in label for label in labels):
         continue
     bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
@@ -79,6 +88,13 @@ find_ui() {
     sleep 1
   done
   echo "Expected screen element not found: $goal" >&2
+  python3 - "$out/window.xml" <<'PY_UI' || true
+import sys, xml.etree.ElementTree as ET
+for n in ET.parse(sys.argv[1]).getroot().iter("node"):
+    label = (n.get("text") or n.get("content-desc") or "").strip()
+    if label:
+        print(label[:180])
+PY_UI
   return 1
 }
 
@@ -87,8 +103,9 @@ evidence() {
   "${adb[@]}" exec-out screencap -p > "$out/failure.png" || true
 }
 trap evidence ERR
-find_ui 'مسار CEFR' contains tap
-find_ui 'التعارف وفعل be' exact check
+find_ui 'فتح دروس الأكاديمية' contains tap
+find_ui 'أكاديمية اللغات' contains check
+find_ui 'التعارف وفعل' contains check
 cp "$out/window.xml" "$out/lesson.xml"
 find_ui 'are' exact tap
 find_ui 'راجع القاعدة' contains check
@@ -98,7 +115,8 @@ cp "$out/window.xml" "$out/answered.xml"
 "${adb[@]}" shell am force-stop com.linguax.app
 "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/restart.txt"
 grep -q 'Status: ok' "$out/restart.txt"
-find_ui 'مسار CEFR' contains tap
+find_ui 'فتح دروس الأكاديمية' contains tap
+find_ui 'أكاديمية اللغات' contains check
 find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
 cp "$out/window.xml" "$out/progress-after-restart.xml"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$out/android-api.txt"
