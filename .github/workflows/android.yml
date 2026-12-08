@@ -98,11 +98,35 @@ jobs:
           # Applies only to the isolated GitHub runner.
           sudo chown "$USER" /dev/kvm
           echo no | "$AVDMANAGER" create avd --force --name lingua-smoke --package "$image"
-          "$ANDROID_HOME/emulator/emulator" -avd lingua-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
       - name: Launch and read offline academy
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
-          bash scripts/android-launch-smoke.sh candidate/LINGUA-X-extended-preview.apk
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -version
+          "$emulator" -accel-check
+          adb start-server
+          "$emulator" -avd lingua-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -verbose > emulator.log 2>&1 </dev/null &
+          pid=$!
+          (
+            set +e
+            for second in $(seq 1 180); do
+              if ! kill -0 "$pid" 2>/dev/null; then
+                echo 'Emulator exited before registering with adb.'
+                exit 1
+              fi
+              if [ "$(timeout 4 adb -s emulator-5554 get-state 2>/dev/null)" = device ]; then
+                exit 0
+              fi
+              sleep 2
+            done
+            echo 'Emulator did not register with adb.'
+            exit 1
+          ) || { adb devices -l; tail -120 emulator.log; exit 1; }
+          if ! bash scripts/android-launch-smoke.sh candidate/LINGUA-X-extended-preview.apk; then
+            adb devices -l
+            tail -120 emulator.log
+            exit 1
+          fi
       - name: Upload emulator evidence
         if: always()
         uses: actions/upload-artifact@v6
