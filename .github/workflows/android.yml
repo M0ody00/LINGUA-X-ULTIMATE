@@ -35,6 +35,7 @@ jobs:
         run: |
           node test-core.cjs
           node scripts/test-webview-policy.cjs
+          node test-local-tutor.cjs
           if [ -f test-curriculum.cjs ]; then node test-curriculum.cjs; fi
           if [ -f tests/java/com/linguax/app/AudioSignalAnalyzerTest.java ]; then
             mkdir -p "$RUNNER_TEMP/audio-test"
