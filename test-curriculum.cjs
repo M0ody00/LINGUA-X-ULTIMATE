@@ -7,15 +7,17 @@ const ctx=vm.createContext({console,document:{getElementById:get,body:{classList
 const evaluate=s=>vm.runInContext(s,ctx);
 evaluate(source);
 assert.equal(evaluate('Object.keys(builtInCurricula).sort().join(",")'),'de,en,es,fr,it,pt');
-assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),156);
+assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),168);
 for(const lang of ['fr','es','it','pt']){
-  assert.equal(evaluate('builtInCurricula.'+lang+'.lessons.length'),18);
+  const extended=lang==='fr'||lang==='es';
+  assert.equal(evaluate('builtInCurricula.'+lang+'.lessons.length'),extended?24:18);
   for(const level of ['A1','A2','B1','B2','C1','C2']){
     evaluate('courseLang='+JSON.stringify(lang)+';currLevel='+JSON.stringify(level)+';lessonN=0;go("course")');
-    assert.equal(evaluate('courseRows().length'),3);
-    assert.equal(evaluate('new Set(courseRows().map(row=>row[1])).size'),3);
-    assert(evaluate('courseRows().every(row=>row.length===8&&row.slice(1).every(v=>typeof v==="string"&&v.trim().length>0)&&new Set(row.slice(5)).size===3)'));
-    assert(get('app').innerHTML.includes('156'));
+    const count=extended?({A1:5,A2:5,B1:4,B2:4,C1:3,C2:3})[level]:3;
+    assert.equal(evaluate('courseRows().length'),count);
+    assert.equal(evaluate('new Set(courseRows().map(row=>row[1])).size'),count);
+    assert(evaluate('courseRows().every(row=>(row.length===8||(row.length===9&&row[8]==="listening"))&&row.slice(1).every(v=>typeof v==="string"&&v.trim().length>0)&&new Set(row.slice(5,8)).size===3)'));
+    assert(get('app').innerHTML.includes('168'));
     assert(get('app').innerHTML.includes(evaluate('courseRows()[0][1]')));
     evaluate('answerCourse(1)'); assert.equal(evaluate('courseCompleted()'),0);
     evaluate('answerCourse(0)'); assert.equal(evaluate('courseCompleted()'),1);
@@ -47,3 +49,13 @@ evaluate('answerCourse(0)');
 assert.equal(JSON.parse(local.get('linguax.course.progress.v1'))['en:A1:6'],true);
 assert.equal(evaluate('courseCompleted()'),1);
 console.log('PASS: English A1/A2 each have 12 units and retain all existing index-based progress keys; new audio-first task includes a hidden transcript fallback.');
+
+for(const lang of ['fr','es']) {
+  evaluate('courseLang='+JSON.stringify(lang)+';currLevel="A1";lessonN=4;go("course")');
+  assert(get('app').innerHTML.includes('<summary>اقرأ النص'));
+  assert.equal(evaluate('courseCompleted()'),1);
+  evaluate('answerCourse(0)');
+  assert.equal(JSON.parse(local.get('linguax.course.progress.v1'))[lang+':A1:4'],true);
+  assert.equal(evaluate('courseCompleted()'),2);
+}
+console.log('PASS: French and Spanish add six lessons each without changing existing level indices.');
