@@ -4,7 +4,7 @@ on:
     branches: [main, lingua-x-ultimate-integration]
   workflow_dispatch:
 permissions:
-  contents: write
+  contents: read
 concurrency:
   group: android-${{ github.ref }}
   cancel-in-progress: true
@@ -27,10 +27,10 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
           test -x "$SDKMANAGER"
           (yes || true) | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+          "$SDKMANAGER" 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '8.9'
+          gradle-version: '9.3.1'
       - name: Regression tests
         run: |
           node test-core.cjs
@@ -62,16 +62,9 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/LINGUA-X-extended-preview.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
           (cd dist && sha256sum LINGUA-X-extended-preview.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
         with:
           name: LINGUA-X-extended-preview
           path: dist/
-      - name: Publish verified preview
-        if: github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh release view v1.3-preview >/dev/null 2>&1 || gh release create v1.3-preview --target "$GITHUB_SHA" --prerelease --title "LINGUA X extended preview" --notes "Debug APK; not a final Ultimate release. No physical-device validation."
-          gh release upload v1.3-preview dist/* --clobber
