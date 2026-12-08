@@ -23,7 +23,11 @@ def inspect(path):
 
 def compare(base, candidate):
     if base['assets'] != candidate['assets']:
-        raise SystemExit('Offline assets changed')
+        old, new = base['assets'], candidate['assets']
+        diff = {'missing': sorted(old.keys() - new.keys()),
+                'added': sorted(new.keys() - old.keys()),
+                'changed': sorted(k for k in old.keys() & new.keys() if old[k] != new[k])}
+        raise SystemExit('Offline asset inventory differs: ' + json.dumps(diff, sort_keys=True))
     if base['native_libraries'] != candidate['native_libraries']:
         raise SystemExit('Native library coverage changed')
     return base['apk_bytes'] - candidate['apk_bytes']
