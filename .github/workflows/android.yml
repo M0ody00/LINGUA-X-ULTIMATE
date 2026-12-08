@@ -93,6 +93,9 @@ jobs:
           AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
           image="system-images;android-${API};google_apis;x86_64"
           (yes || true) | "$SDKMANAGER" --licenses >/dev/null
+          # QEMU links PulseAudio even when audio is disabled.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
           "$SDKMANAGER" 'platform-tools' 'emulator' "$image"
           test -e /dev/kvm
           # Applies only to the isolated GitHub runner.
