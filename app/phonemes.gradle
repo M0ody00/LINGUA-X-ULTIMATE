@@ -1,0 +1,26 @@
+// Apply from app/build.gradle. A normal preview has no model; opt in for native QA.
+if (providers.gradleProperty('withPhonemeModel').orNull == 'true') {
+    final File phonemeRoot = layout.buildDirectory.dir('phoneme').get().asFile
+    final File sourceRoot = new File(phonemeRoot, 'pocketsphinx')
+    if (!new File(sourceRoot, 'CMakeLists.txt').isFile()) {
+        throw new GradleException('Run bash tools/prepare-phoneme-model.sh before opting into native phonemes.')
+    }
+    android {
+        ndkVersion '28.2.13676358'
+        defaultConfig {
+            externalNativeBuild {
+                cmake {
+                    arguments "-DLX_PS_SOURCE=${sourceRoot.absolutePath}"
+                    targets 'linguax_phonemes'
+                }
+            }
+        }
+        externalNativeBuild {
+            cmake {
+                path file('src/main/phonemes/CMakeLists.txt')
+                version '3.22.1'
+            }
+        }
+        sourceSets.main.assets.srcDir new File(phonemeRoot, 'assets')
+    }
+}

@@ -243,7 +243,22 @@ function cameraToTranslation(){if(!cameraLabels.length){notify('صنّف صور�
 
 function editDistance(a,b){let d=Array.from({length:b.length+1},(_,j)=>j);for(let i=1;i<=a.length;i++){let n=[i];for(let j=1;j<=b.length;j++)n[j]=Math.min(n[j-1]+1,d[j]+1,d[j-1]+(a[i-1]===b[j-1]?0:1));d=n}return d[b.length]}
 speechFeedback=function(t,i,confidence=-1,locale=''){if(locale&&locale!==L().locale)return;let el=$('speechResult');if(!el)return;let a=Array.from(norm(L().phrases[i])),b=Array.from(norm(t)),ed=editDistance(a,b);let score=Math.max(0,Math.round(100*(1-ed/Math.max(1,a.length))));el.textContent='النص المطلوب: '+L().phrases[i]+' | النص المتعرف عليه: '+t+' | التشابه الحرفي: '+score+'% | اختلافات التحرير: '+ed+(confidence>=0?' | ثقة محرك التفريغ: '+Math.round(confidence*100)+'%':'')+' | هذا تقييم للتفريغ وليس للفونيمات أو اللهجة.'}
-function audioPage(){return head('مختبر الإشارات الصوتية','تحليل محلي للمدة والشدة والوقفات وطبقة الصوت التقريبية، وليس تقييمًا للفونيمات')+'<div class="card"><h2>تدريب الميكروفون</h2><p>سجل 5 ثوانٍ. لا يُحفظ التسجيل ولا يُرسل إلى أي خادم.</p>'+btn('ابدأ التسجيل','audioNow()',true)+'<p id="audioResult" style="white-space:pre-wrap">'+esc(audioResult)+'</p></div>'+btn('اختبار مطابقة النطق',"go('pronounce')")}
+let phonemeResult='';
+function phonemePractice(){
+ let native=bridge();
+ if(!native||typeof native.phonemeAvailable!=='function'||!native.phonemeAvailable()||!/^en(?:-|$)/i.test(L().locale))return '';
+ const lines=L().phrases.filter(x=>typeof x==='string'&&x.length<=120&&/^[a-z'’ ,.!?;-]+$/i.test(x)).slice(0,36);
+ if(!lines.length)return '';
+ return '<div class="card"><h2>توقيت أصوات الإنجليزية</h2><p>اختار جملة واقراها أثناء التسجيل. المعالجة محلية، والمحاذاة تقريبية ومش درجة نطق.</p><select id="phonemePhrase" aria-label="جملة التمرين">'+lines.map(x=>'<option>'+esc(x)+'</option>').join('')+'</select>'+btn('سجل وحلّل الأصوات','phonemeNow()',true)+'<p id="phonemeResult" role="status" style="white-space:pre-wrap">'+esc(phonemeResult)+'</p></div>';
+}
+function audioPage(){return head('مختبر الإشارات الصوتية','تحليل محلي للمدة والشدة والوقفات وطبقة الصوت التقريبية')+'<div class="card"><h2>تدريب الميكروفون</h2><p>سجل 5 ثوانٍ. لا يُحفظ التسجيل ولا يُرسل إلى أي خادم.</p>'+btn('ابدأ التسجيل','audioNow()',true)+'<p id="audioResult" style="white-space:pre-wrap">'+esc(audioResult)+'</p></div>'+phonemePractice()+btn('اختبار مطابقة النص المنطوق',"go('pronounce')")}
+function phonemeNow(){
+ let field=$('phonemePhrase'), native=bridge(), out=$('phonemeResult');
+ if(!field||!out||!native||typeof native.phonemeAudio!=='function')return;
+ out.textContent='اقرأ الجملة دلوقتي. التسجيل ٨ ثوانٍ…';
+ native.phonemeAudio(field.value,L().locale);
+}
+function phonemeFeedback(text,error){phonemeResult=error||text;if($('phonemeResult'))$('phonemeResult').textContent=phonemeResult}
 function audioNow(){if(bridge()){ $('audioResult').textContent='جارٍ التسجيل…';bridge().audio()}else notify('تحتاج Android')}
 function audioFeedback(t,e){audioResult=e||t;if($('audioResult'))$('audioResult').textContent=audioResult}
 const prevRender=render;

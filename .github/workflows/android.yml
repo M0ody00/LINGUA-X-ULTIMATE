@@ -36,6 +36,7 @@ jobs:
           node test-core.cjs
           node scripts/test-webview-policy.cjs
           node test-local-tutor.cjs
+          node tests/phoneme-ui.cjs
           if [ -f test-curriculum.cjs ]; then node test-curriculum.cjs; fi
           if [ -f tests/java/com/linguax/app/AudioSignalAnalyzerTest.java ]; then
             mkdir -p "$RUNNER_TEMP/audio-test"
@@ -111,3 +112,31 @@ jobs:
             smoke-evidence/
             emulator.log
           if-no-files-found: ignore
+  phoneme-native:
+    runs-on: ubuntu-latest
+    timeout-minutes: 24
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install native Android tools
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0' 'ndk;28.2.13676358' 'cmake;3.22.1'
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: '8.13'
+      - name: Build optional acoustic-alignment candidate
+        run: |
+          bash tools/prepare-phoneme-model.sh
+          gradle --no-daemon :app:assembleDebug :app:lintDebug -PwithPhonemeModel=true
+      - name: Check model and Android native library in APK
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$apk" > apk-files.txt
+          grep -q '^lib/arm64-v8a/liblinguax_phonemes.so$' apk-files.txt
+          grep -q '^assets/phonemes/' apk-files.txt
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
