@@ -33,24 +33,27 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends Activity {
-private final ExecutorService worker=Executors.newSingleThreadExecutor(); private final ExecutorService sensorWorker=Executors.newSingleThreadExecutor(); private volatile int recordingGeneration; private final AtomicBoolean recording=new AtomicBoolean(false); private volatile boolean destroyed=false; private WebView view; private TextToSpeech tts; private boolean ready; private int phraseId; private String phraseLocale=""; private String pendingExport; private ValueCallback<android.net.Uri[]> fileCallback;
+private final ExecutorService worker=Executors.newSingleThreadExecutor(); private final ExecutorService sensorWorker=Executors.newSingleThreadExecutor(); private volatile int recordingGeneration; private String pendingPhonemePhrase; private boolean microphonePromptOpen; private final AtomicBoolean recording=new AtomicBoolean(false); private volatile boolean destroyed=false; private WebView view; private TextToSpeech tts; private boolean ready; private int phraseId; private String phraseLocale=""; private String pendingExport; private ValueCallback<android.net.Uri[]> fileCallback;
 @Override public void onCreate(Bundle state){super.onCreate(state);view=new WebView(this);setContentView(view);if(android.os.Build.VERSION.SDK_INT>=35){view.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});view.requestApplyInsets();}getWindow().setStatusBarColor(0xff10172a);getWindow().setNavigationBarColor(0xff10172a);WebSettings s=view.getSettings();s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !"file:///android_asset/index.html".equals(r.getUrl().toString());}});view.setWebChromeClient(new WebChromeClient(){@Override public boolean onCreateWindow(WebView w,boolean dialog,boolean gesture,android.os.Message msg){return false;}@Override public boolean onShowFileChooser(WebView w,ValueCallback<android.net.Uri[]> cb,FileChooserParams p){if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=cb;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);String[] accepts=p.getAcceptTypes();boolean plain=false;for(String type:accepts){if("text/plain".equals(type)||".txt".equals(type))plain=true;}i.setType(plain?"text/plain":"application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,43);return true;}catch(Exception e){fileCallback=null;cb.onReceiveValue(null);return true;}}});view.addJavascriptInterface(new Bridge(),"Android");tts=new TextToSpeech(this,status->ready=status==TextToSpeech.SUCCESS);view.loadUrl("file:///android_asset/index.html");}
 private void callback(String fn,String... args){StringBuilder b=new StringBuilder(fn).append("(");for(int i=0;i<args.length;i++){if(i>0)b.append(",");b.append(JSONObject.quote(args[i]==null?"":args[i]));}b.append(")");runOnUiThread(()->{if(!destroyed&&view!=null)view.evaluateJavascript(b.toString(),null);});}
 private String lang(String code){return TranslateLanguage.fromLanguageTag(code);}
 private Translator translator(String from,String to){String a=lang(from),b=lang(to);if(a==null||b==null)throw new IllegalArgumentException("لغة غير مدعومة من محرك الترجمة");return Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(a).setTargetLanguage(b).build());}
 private void translatedPack(Translator t,JSONArray input,JSONArray out,int i,String code){if(i>=input.length()){t.close();callback("packFeedback",code,out.toString(),"");return;}t.translate(input.optString(i)).addOnSuccessListener(x->{out.put(x);translatedPack(t,input,out,i+1,code);}).addOnFailureListener(e->{t.close();callback("packFeedback",code,"","تعذرت ترجمة الحزمة: "+e.getMessage());});}
-private void startAudio() {
+private void startAudio(String phonemePhrase) {
+    final boolean aligning = phonemePhrase != null;
+    final String channel = aligning ? "phonemeFeedback" : "audioFeedback";
     if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-        callback("audioFeedback", "", "إذن الميكروفون غير متاح");
+        callback(channel, "", "إذن الميكروفون غير متاح");
         return;
     }
     if (!recording.compareAndSet(false, true)) {
-        callback("audioFeedback", "", "يوجد تسجيل جارٍ");
+        callback(channel, "", "يوجد تسجيل جارٍ");
         return;
     }
     final int generation = recordingGeneration;
     sensorWorker.execute(() -> {
         AudioRecord rec = null;
+        short[] recordingPcm = null;
         try {
             int rate = AudioSignalAnalyzer.SAMPLE_RATE;
             int min = AudioRecord.getMinBufferSize(rate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT);
@@ -68,20 +71,32 @@ private void startAudio() {
                 throw new IllegalStateException("تعذر بدء التسجيل");
             short[] frame = new short[AudioSignalAnalyzer.FRAME_SAMPLES];
             AudioSignalAnalyzer analysis = new AudioSignalAnalyzer();
-            long deadline = android.os.SystemClock.elapsedRealtime() + 5500;
+            int seconds = aligning ? 8 : 5;
+            int maxSamples = rate * seconds;
+            if (aligning) recordingPcm = new short[maxSamples];
+            long deadline = android.os.SystemClock.elapsedRealtime() + seconds * 1000L + 500;
             int filled = 0, total = 0;
-            while (!destroyed && generation == recordingGeneration && total < rate * 5
+            while (!destroyed && generation == recordingGeneration && total < maxSamples
                     && android.os.SystemClock.elapsedRealtime() < deadline) {
-                int remaining = Math.min(frame.length - filled, rate * 5 - total);
+                int remaining = Math.min(frame.length - filled, maxSamples - total);
                 int n = rec.read(frame, filled, remaining, AudioRecord.READ_NON_BLOCKING);
                 if (n < 0) throw new IllegalStateException("خطأ قراءة الصوت");
                 if (n == 0) { android.os.SystemClock.sleep(10); continue; }
+                if (recordingPcm != null) System.arraycopy(frame, filled, recordingPcm, total, n);
                 total += n;
                 filled += n;
                 if (filled == frame.length) { analysis.add(frame, filled); filled = 0; }
             }
             if (destroyed || generation != recordingGeneration) return;
             if (filled > 0) analysis.add(frame, filled);
+            if (aligning) {
+                rec.stop();
+                rec.release();
+                rec = null;
+                String result = PhonemeAligner.report(MainActivity.this, phonemePhrase, recordingPcm, total);
+                if (!destroyed && generation == recordingGeneration) callback(channel, result, "");
+                return;
+            }
             if (analysis.durationSeconds() < 0.25) throw new IllegalStateException("لم تصل إشارة صوتية كافية");
             StringBuilder report = new StringBuilder(String.format(Locale.US,
                     "المدة: %.1f ثانية\nمتوسط الإشارة: %.1f dBFS\nالذروة: %.0f%%\nالهدوء التقريبي: %.0f%% · أطول فترة %.1f ثانية\nتشبع الإشارة: %.1f%%",
@@ -94,14 +109,15 @@ private void startAudio() {
             if (analysis.quietPercent() > 80) report.append("\nالصوت ضعيف أو التسجيل أغلبه هادئ؛ جرّب مكانًا أهدأ وقرّب الميكروفون.");
             else if (analysis.clippedPercent() > 0.5) report.append("\nالصوت مشبع؛ جرّب إبعاد الميكروفون قليلًا.");
             report.append("\nالنتيجة تقيس جودة الإشارة ولا تقيس صحة نطق الحروف.");
-            callback("audioFeedback", report.toString(), "");
+            callback(channel, report.toString(), "");
         } catch (Exception e) {
-            if (!destroyed && generation == recordingGeneration) callback("audioFeedback", "", "تعذر تحليل الصوت: " + e.getMessage());
+            if (!destroyed && generation == recordingGeneration) callback(channel, "", "تعذر تحليل الصوت: " + e.getMessage());
         } finally {
             if (rec != null) {
                 try { rec.stop(); } catch (Exception ignored) {}
                 rec.release();
             }
+            if (recordingPcm != null) java.util.Arrays.fill(recordingPcm, (short)0);
             recording.set(false);
         }
     });
@@ -111,6 +127,7 @@ private void startAudio() {
     if (recording.get()) {
         recordingGeneration++;
         callback("audioFeedback", "", "توقف التسجيل عند مغادرة التطبيق");
+        callback("phonemeFeedback", "", "توقف التسجيل عند مغادرة التطبيق");
     }
     super.onStop();
 }
@@ -176,13 +193,51 @@ private void analyzeImageResult(Intent data) {
         }
     });
 }
-@Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results){super.onRequestPermissionsResult(request,permissions,results);if(request==46){if(results.length>0&&results[0]==PackageManager.PERMISSION_GRANTED)startAudio();else callback("audioFeedback","","تم رفض إذن الميكروفون");}}
+private void requestAudio(String phonemePhrase) {
+    final String channel = phonemePhrase == null ? "audioFeedback" : "phonemeFeedback";
+    if (recording.get() || microphonePromptOpen) {
+        callback(channel, "", "فيه تسجيل أو طلب إذن شغّال بالفعل");
+        return;
+    }
+    if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+        startAudio(phonemePhrase);
+        return;
+    }
+    pendingPhonemePhrase = phonemePhrase;
+    microphonePromptOpen = true;
+    requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 46);
+}
+
+@Override public void onRequestPermissionsResult(int request,String[] permissions,int[] results) {
+    super.onRequestPermissionsResult(request,permissions,results);
+    if (request != 46 || !microphonePromptOpen) return;
+    String pending = pendingPhonemePhrase;
+    pendingPhonemePhrase = null;
+    microphonePromptOpen = false;
+    if (results.length > 0 && results[0] == PackageManager.PERMISSION_GRANTED) startAudio(pending);
+    else callback(pending == null ? "audioFeedback" : "phonemeFeedback", "", "تم رفض إذن الميكروفون");
+}
 public class Bridge {
 @JavascriptInterface public void translateText(String from,String to,String text){runOnUiThread(()->{try{if(text.length()>12000)throw new IllegalArgumentException("النص طويل جدًا");if(from.equals(to)){callback("translationFeedback",text,"");return;}Translator t=translator(from,to);t.downloadModelIfNeeded(new DownloadConditions.Builder().build()).addOnSuccessListener(x->t.translate(text).addOnSuccessListener(y->{t.close();callback("translationFeedback",y,"");}).addOnFailureListener(e->{t.close();callback("translationFeedback","","تعذرت الترجمة: "+e.getMessage());})).addOnFailureListener(e->{t.close();callback("translationFeedback","","تعذر تنزيل النموذج: "+e.getMessage());});}catch(Exception e){callback("translationFeedback","",e.getMessage());}});}
 @JavascriptInterface public void makePack(String code,String json){runOnUiThread(()->{try{JSONArray a=new JSONArray(json);if(a.length()!=48)throw new IllegalArgumentException("عدد العبارات غير صالح");Translator t=translator("en",code);t.downloadModelIfNeeded(new DownloadConditions.Builder().build()).addOnSuccessListener(x->translatedPack(t,a,new JSONArray(),0,code)).addOnFailureListener(e->{t.close();callback("packFeedback",code,"","تعذر تنزيل النموذج: "+e.getMessage());});}catch(Exception e){callback("packFeedback",code,"",e.getMessage());}});}
 @JavascriptInterface public void camera(){runOnUiThread(()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),45);}catch(android.content.ActivityNotFoundException e){openImageDocument();}catch(RuntimeException e){callback("cameraFeedback","","تعذر فتح الكاميرا");}});}
 @JavascriptInterface public void chooseImage(){runOnUiThread(MainActivity.this::openImageDocument); }
-@JavascriptInterface public void audio(){runOnUiThread(()->{if(checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO},46);else startAudio();});}
+@JavascriptInterface public void audio(){runOnUiThread(() -> requestAudio(null));}
+@JavascriptInterface public boolean phonemeAvailable(){return PhonemeAligner.available();}
+@JavascriptInterface public void phonemeAudio(String expected, String locale){
+    runOnUiThread(() -> {
+        if (!PhonemeAligner.available()) {
+            callback("phonemeFeedback", "", "نموذج محاذاة النطق غير موجود في الإصدار ده");
+            return;
+        }
+        String words = PhonemeAligner.phrase(expected, locale);
+        if (words == null) {
+            callback("phonemeFeedback", "", "اختار جملة إنجليزية قصيرة بالحروف فقط، من غير أرقام");
+            return;
+        }
+        requestAudio(words);
+    });
+}
 @JavascriptInterface public void askAI(String endpoint,String model,String token,String system,String prompt){worker.execute(()->{HttpsURLConnection c=null;try{URL url=new URL(endpoint);if(!"https".equalsIgnoreCase(url.getProtocol())||url.getUserInfo()!=null||url.getHost().isEmpty())throw new IllegalArgumentException("عنوان HTTPS غير صالح");if(prompt.length()>30000||model.length()>200||token.length()>4000)throw new IllegalArgumentException("الطلب طويل جدًا");c=(HttpsURLConnection)url.openConnection();c.setInstanceFollowRedirects(false);c.setConnectTimeout(15000);c.setReadTimeout(90000);c.setRequestMethod("POST");c.setDoOutput(true);c.setRequestProperty("Content-Type","application/json");if(!token.isEmpty())c.setRequestProperty("Authorization","Bearer "+token);JSONObject body=new JSONObject();body.put("model",model);body.put("messages",new JSONArray().put(new JSONObject().put("role","system").put("content",system)).put(new JSONObject().put("role","user").put("content",prompt)));body.put("stream",false);try(OutputStream out=c.getOutputStream()){out.write(body.toString().getBytes(StandardCharsets.UTF_8));}int status=c.getResponseCode();if(status<200||status>=300)throw new IllegalStateException("HTTP "+status);String raw;try(InputStream in=c.getInputStream();ByteArrayOutputStream out=new ByteArrayOutputStream()){byte[] buf=new byte[4096];int n;while((n=in.read(buf))!=-1){if(out.size()+n>1024*1024)throw new IllegalStateException("الرد كبير جدًا");out.write(buf,0,n);}raw=new String(out.toByteArray(),StandardCharsets.UTF_8);}String answer=new JSONObject(raw).getJSONArray("choices").getJSONObject(0).getJSONObject("message").getString("content");callback("aiFeedback",answer,"");}catch(Exception e){callback("aiFeedback","","تعذر الاتصال بالمزود: "+e.getMessage());}finally{if(c!=null)c.disconnect();}});}
 
 @JavascriptInterface public void speak(String text,String locale,float rate){runOnUiThread(()->{if(!ready||tts.setLanguage(Locale.forLanguageTag(locale))<0){Toast.makeText(MainActivity.this,"حزمة الصوت غير متاحة",Toast.LENGTH_LONG).show();return;}tts.setSpeechRate(rate);tts.speak(text,TextToSpeech.QUEUE_FLUSH,null,"phrase");});}
