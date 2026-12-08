@@ -1,6 +1,6 @@
 plugins { id 'com.android.application' }
 android { namespace 'com.linguax.app'; compileSdk 36; defaultConfig { applicationId 'com.linguax.app'; minSdk 29; targetSdk 36; versionCode 4; versionName '1.3-extended-preview' }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
 
-dependencies { implementation 'com.google.mlkit:translate:17.0.3'; implementation 'com.google.mlkit:image-labeling:17.0.9'; implementation 'com.google.mediapipe:tasks-genai:0.10.27' }
+dependencies { implementation 'androidx.activity:activity:1.10.1'; implementation 'com.google.mlkit:translate:17.0.3'; implementation 'com.google.mlkit:image-labeling:17.0.9'; implementation 'com.google.mediapipe:tasks-genai:0.10.27' }
 
 apply from: 'phonemes.gradle'

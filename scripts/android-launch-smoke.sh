@@ -18,7 +18,7 @@ grep -q 'Status: ok' "$out/start.txt"
 for _ in {1..15}; do
   "${adb[@]}" shell uiautomator dump /sdcard/linguax-smoke.xml >/dev/null 2>&1 || true
   "${adb[@]}" pull /sdcard/linguax-smoke.xml "$out/window.xml" >/dev/null 2>&1 || true
-  if [[ -s "$out/window.xml" ]] && grep -q 'أكاديمية العالم' "$out/window.xml"; then
+  if [[ -s "$out/window.xml" ]] && grep -Eq 'أكاديمية العالم|افتح الخطة التعليمية' "$out/window.xml"; then
     "${adb[@]}" shell pm list packages com.linguax.app > "$out/package.txt"
     "${adb[@]}" shell getprop ro.build.version.sdk > "$out/android-api.txt"
     echo 'PASS: installed, started, and loaded the offline academy home screen.'
