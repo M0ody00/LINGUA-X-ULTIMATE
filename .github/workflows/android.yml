@@ -100,10 +100,19 @@ jobs:
           test -e /dev/kvm
           # Applies only to the isolated GitHub runner.
           sudo chown "$USER" /dev/kvm
-          echo no | "$AVDMANAGER" create avd --force --name lingua-smoke --package "$image"
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/lingua-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$AVDMANAGER" create avd --force --name lingua-smoke --package "$image" --path "$ANDROID_AVD_HOME/lingua-smoke.avd"
+          test -s "$ANDROID_AVD_HOME/lingua-smoke.ini"
+          test -s "$ANDROID_AVD_HOME/lingua-smoke.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx lingua-smoke
       - name: Launch and read offline academy
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          unset ANDROID_SDK_HOME
           emulator="$ANDROID_HOME/emulator/emulator"
           "$emulator" -version
           "$emulator" -accel-check
