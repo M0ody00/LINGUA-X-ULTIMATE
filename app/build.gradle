@@ -1,2 +1,4 @@
 plugins { id 'com.android.application' }
-android { namespace 'com.linguax.app'; compileSdk 35; defaultConfig { applicationId 'com.linguax.app'; minSdk 29; targetSdk 34; versionCode 2; versionName '1.1-expanded-preview' }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
+android { namespace 'com.linguax.app'; compileSdk 35; defaultConfig { applicationId 'com.linguax.app'; minSdk 29; targetSdk 34; versionCode 3; versionName '1.2-extended-preview' }; compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 } }
+
+dependencies { implementation 'com.google.mlkit:translate:17.0.3'; implementation 'com.google.mlkit:image-labeling:17.0.9' }
