@@ -8,11 +8,15 @@ permissions:
 jobs:
   measure:
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     strategy:
       fail-fast: false
       matrix:
-        phonemes: [false, true]
+        include:
+          - {api: 29, phonemes: false}
+          - {api: 30, phonemes: true}
+          - {api: 36, phonemes: false}
+          - {api: 36, phonemes: true}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-java@v5
@@ -45,5 +49,75 @@ jobs:
           python3 scripts/apk-size-report.py "$RUNNER_TEMP/baseline.apk" app/build/outputs/apk/release/app-release-unsigned.apk | tee size-report/apk-sizes.json
       - uses: actions/upload-artifact@v6
         with:
-          name: Android-APK-sizes-phonemes-${{ matrix.phonemes }}
+          name: Android-APK-sizes-${{ matrix.api }}-phonemes-${{ matrix.phonemes }}
           path: size-report/
+      - name: Test-sign optimized candidate without publishing it
+        run: |
+          set -Eeuo pipefail
+          keytool -genkeypair -keystore "$RUNNER_TEMP/sizing-test.jks" -alias trial -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Internal Sizing Test' -noprompt
+          apksigner="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$apksigner" sign --ks "$RUNNER_TEMP/sizing-test.jks" --ks-key-alias trial --ks-pass pass:android --key-pass pass:android --out "$RUNNER_TEMP/optimized-qa.apk" app/build/outputs/apk/release/app-release-unsigned.apk
+          "$apksigner" verify --verbose "$RUNNER_TEMP/optimized-qa.apk"
+      - name: Prepare emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
+          image="system-images;android-${API};google_apis;x86_64"
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null
+          # QEMU links PulseAudio even when audio is disabled.
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libpulse0
+          "$SDKMANAGER" 'platform-tools' 'emulator' "$image"
+          test -e /dev/kvm
+          # Applies only to the isolated GitHub runner.
+          sudo chown "$USER" /dev/kvm
+          unset ANDROID_SDK_HOME
+          export ANDROID_USER_HOME="$RUNNER_TEMP/lingua-android"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          printf 'ANDROID_USER_HOME=%s\nANDROID_AVD_HOME=%s\n' "$ANDROID_USER_HOME" "$ANDROID_AVD_HOME" >> "$GITHUB_ENV"
+          echo no | "$AVDMANAGER" create avd --force --name lingua-smoke --package "$image" --path "$ANDROID_AVD_HOME/lingua-smoke.avd"
+          test -s "$ANDROID_AVD_HOME/lingua-smoke.ini"
+          test -s "$ANDROID_AVD_HOME/lingua-smoke.avd/config.ini"
+          "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx lingua-smoke
+      - name: Launch and read offline academy
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          unset ANDROID_SDK_HOME
+          emulator="$ANDROID_HOME/emulator/emulator"
+          "$emulator" -version
+          "$emulator" -accel-check
+          adb start-server
+          "$emulator" -avd lingua-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader -verbose > emulator.log 2>&1 </dev/null &
+          pid=$!
+          (
+            set +e
+            for second in $(seq 1 180); do
+              if ! kill -0 "$pid" 2>/dev/null; then
+                echo 'Emulator exited before registering with adb.'
+                exit 1
+              fi
+              if [ "$(timeout 4 adb -s emulator-5554 get-state 2>/dev/null)" = device ]; then
+                exit 0
+              fi
+              sleep 2
+            done
+            echo 'Emulator did not register with adb.'
+            exit 1
+          ) || { adb devices -l; tail -120 emulator.log; exit 1; }
+          if ! bash scripts/android-launch-smoke.sh "$RUNNER_TEMP/optimized-qa.apk"; then
+            adb devices -l
+            tail -120 emulator.log
+            exit 1
+          fi
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: r8-android-${{ matrix.api }}-phonemes-${{ matrix.phonemes }}-evidence
+          path: |
+            smoke-evidence/
+            emulator.log
+          if-no-files-found: ignore

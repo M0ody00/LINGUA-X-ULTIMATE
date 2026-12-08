@@ -52,6 +52,7 @@ function validateBackup(raw){
   }
   const state={...defaults,lang:v.lang,base:v.base,records,days:v.days,xp:v.xp,
     goal:['محادثة','السفر','العمل','المطبخ','التعلم العام'].includes(v.goal)?v.goal:defaults.goal,level:backupText(v.level,80)?v.level:defaults.level,
+    guideLang:backupOwn(builtInCurricula,v.guideLang)?v.guideLang:'en',guideLevel:courseLevelList.includes(v.guideLevel)?v.guideLevel:'A1',
     theme:v.theme==='light'?'light':'dark',font:Math.max(14,Math.min(23,Number(v.font)||16)),
     rate:Math.max(.5,Math.min(1.2,Number(v.rate)||.85)),minutes:[5,10,15,20,30,45,60].includes(v.minutes)?v.minutes:20};
   if(!modern)return {state};
@@ -275,7 +276,15 @@ const englishFoundationPractice = [
  ['A2','كتابة شكوى قصيرة وواضحة','اذكر المشكلة أولًا ثم المطلوب. Could you…? مناسبة لطلب استبدال غرض بأدب.','The lid is broken. Could you send a replacement, please?','أي رسالة توضّح المشكلة وتطلب بديلًا؟','The lid arrived broken. Could you send a replacement?','The lid arrived. Thanks for the replacement.','Could you tell me what time it is?'],
  ['A2','السؤال عن خبرة سابقة','Have you ever + التصريف الثالث تسأل عن خبرة من غير موعد محدد. في التفصيل نقدر نستخدم الماضي البسيط مع تاريخ مثل last year.','Have you ever worked in a hotel? Yes, I worked in one last year.','Have you ever ___ a reservation by phone?','made','make','making']
 ];
-const builtInCurricula = Object.freeze({en:{locale:'en-US',lessons:[...englishCourse,...englishFoundationPractice]},de:{locale:'de-DE',lessons:germanCourse},...extraCurricula});
+const englishHospitalityPractice=[
+ ["B1","استلام وردية المطبخ البارد","الهدف: استخرج الشيء اللي اتعمل والحاجة اللي لسه مطلوبة. Already معناها إن الخطوة تمت، وstill need to معناها إنها لسه ما اتعملتش. استمع الأول، وبعدين اقرأ النص لو محتاج.","The salads are already in the fridge. We still need to label the two sauces before service.","What still needs to be done?","Label the two sauces.","Put the salads in the fridge.","Set out all the desserts.","listening"],
+ ["B1","تأكيد تعديل طلب الضيف","الهدف: تعيد الطلب بدقة قبل ما تبعته للمطبخ. Just to confirm تمهّد للتأكد. لو الضيف قال on the side، عايز الإضافة منفصلة، مش ملغية.","Guest: Could I have the dressing on the side?\nServer: Just to confirm, you’d like the dressing in a separate dish, right?","Which note keeps the guest’s request unchanged?","Dressing in a separate dish.","No dressing at all.","Extra dressing mixed in."],
+ ["B1","ترتيب خطوات افتتاح المحطة","الهدف: تحدد مين هيعمل إيه وإمتى. Before توضح إيه اللي لازم يخلص الأول. During تفيد إن الفعل بيحصل وسط حاجة تانية.","Before you open the station, ask Sam to check the supplies. During service, I’ll handle any extra orders.","What should you ask Sam to do before the station opens?","Check the supplies.","Handle extra orders during service.","Open the station after service."],
+ ["B1","رسالة تسليم قصيرة","الهدف: تكتب رسالة فيها اللي تم والحاجة اللي تستلزم متابعة. استخدم has arrived لحاجة وصلت ولها أثر دلوقتي، وstill waiting for للي لسه مستنيه.","The bread has arrived. We’re still waiting for the fruit. Please call the supplier if it hasn’t arrived by ten.","Which message is accurate?","Bread is here. Fruit is still due; call if it’s not here by ten.","Fruit is here. Call about the bread before ten.","Both deliveries came, so no follow-up is needed."],
+ ["B1","طلب توضيح الكمية","الهدف: تسأل قبل ما تنفّذ لما الرقم أو وحدة العد مش واضحة. Do you mean…? بتقدّم احتمالين بأدب بدل ما تخمّن.","Lead: Please bring twelve portions to the buffet.\nCook: Do you mean twelve individual portions or twelve trays?","Which reply checks the unit, not the time?","Do you mean twelve portions or twelve trays?","Do you mean before or after lunch?","Should I deliver them to the kitchen or to the buffet?"],
+ ["B1","إبلاغ بتأخير واقتراح بديل","الهدف: توضح مدة التأخير وتقدم حل عملي. It will take another ten minutes معناها عشر دقايق زيادة. In the meantime بتقدم حل مؤقت.","The dessert will take another ten minutes. In the meantime, I can bring you some coffee.","Which reply offers a useful option without hiding the delay?","The dessert needs ten more minutes. Can I bring you a coffee while you wait?","Your dessert is ready now, but there’s no coffee.","I can bring the dessert first, then start making it."]
+];
+const builtInCurricula = Object.freeze({en:{locale:'en-US',lessons:[...englishCourse,...englishFoundationPractice,...englishHospitalityPractice]},de:{locale:'de-DE',lessons:germanCourse},...extraCurricula});
 const courseLevelList=['A1','A2','B1','B2','C1','C2'];
 function activeCurriculum(){return builtInCurricula[courseLang]||builtInCurricula.en}
 function courseOptions(){return Object.keys(builtInCurricula).map(c=>'<option value="'+c+'" '+(c===courseLang?'selected':'')+'>'+esc(langName(c,'ar'))+'</option>').join('')}
@@ -287,7 +296,7 @@ let courseHistory={};try{courseHistory=JSON.parse(localStorage.getItem(courseHis
 function courseRows(){return activeCurriculum().lessons.filter(x=>x[0]===currLevel)}
 function courseIdentity(){return courseLang+':'+currLevel+':'+lessonN}
 function courseCompleted(){return courseRows().filter((_,i)=>courseHistory[courseLang+':'+currLevel+':'+i]===true).length}
-function courseExample(r){const example='<p class="foreign" dir="ltr">'+esc(r[3])+'</p>';return r[8]==='listening'?'<details><summary>اقرأ النص لو الصوت مش متاح أو بعد المحاولة</summary>'+example+'</details>':example}
+function courseExample(r){const example='<p class="foreign" dir="ltr" style="white-space:pre-line">'+esc(r[3])+'</p>';return r[8]==='listening'?'<details><summary>اقرأ النص لو الصوت مش متاح أو بعد المحاولة</summary>'+example+'</details>':example}
 function coursePage(){let rows=courseRows(),r=rows[lessonN%rows.length];return head('أكاديمية اللغات',courseCoverage())+courseCoverageDetails()+'<div class="card"><label>اللغة</label><select onchange="courseLang=this.value;lessonN=0;courseAnswer=\'\';render()">'+courseOptions()+'</select><label>المستوى</label><select onchange="currLevel=this.value;lessonN=0;courseAnswer=\'\';render()">'+courseLevelList.map(x=>'<option '+(x===currLevel?'selected':'')+'>'+x+'</option>').join('')+'</select><p class="small">'+courseCompleted()+' / '+rows.length+' دروس أجبت عنها بشكل صحيح</p><label>الدرس</label><select onchange="lessonN=+this.value;courseAnswer=\'\';render()">'+rows.map((x,i)=>'<option value="'+i+'" '+(i===lessonN?'selected':'')+'>'+(i+1)+'. '+esc(x[1])+'</option>').join('')+'</select></div><div class="card hero"><h2>'+esc(r[1])+'</h2><p>'+esc(r[2])+'</p>'+courseExample(r)+btn('🔊 استمع للمثال','speakCourse()')+'</div><div class="card"><h2>تدريب تطبيقي</h2><p dir="ltr">'+esc(r[4])+'</p>'+[r[5],r[6],r[7]].sort((a,b)=>a.localeCompare(b)).map(x=>btn(esc(x),"answerCourse("+[r[5],r[6],r[7]].indexOf(x)+")")).join('')+'<p aria-live="polite">'+esc(courseAnswer)+'</p>'+btn('التالي','lessonN=(lessonN+1)%courseRows().length;courseAnswer=\'\';render()',true)+'</div><div class="card"><h2>درس شخصي لأي لغة</h2><p>الدروس المدمجة مواد تدريبية موجزة وليست مناهج كاملة أو شهادة مستوى. كتالوج اللغات يشمل لغات بلا دروس مدمجة؛ يمكن استيراد درس أو إنشاؤه عبر المدرس المتصل في الخطة الشخصية.</p>'+btn('فتح الخطة الشخصية',"go(\'plan\')")+'</div>'}
 function speakCourse(){let r=courseRows()[lessonN];if(bridge())bridge().speak(r[3],activeCurriculum().locale,st.rate);else notify('النطق متاح عبر Android')}
 function answerCourse(n){let r=courseRows()[lessonN];courseAnswer=n===0?'✓ إجابة صحيحة':'راجع القاعدة. الإجابة: '+r[5];if(n===0){courseHistory[courseIdentity()]=true;try{localStorage.setItem(courseHistoryKey,JSON.stringify(courseHistory))}catch(e){}}render()}
@@ -389,7 +398,59 @@ aiFeedback=function(result,error){
   catch(e){courseStatus='تعذر حفظ الدرس. الرد متاح في صفحة المدرس.'}}
   if(page==='plan'||page==='ai')render();
 };
-const previousRender=render;render=function(){if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML};
+const guideGoals=['محادثة','السفر','العمل','المطبخ','التعلم العام'];
+function guideLanguage(){return backupOwn(builtInCurricula,st.guideLang)?st.guideLang:'en'}
+function guideLevel(){return courseLevelList.includes(st.guideLevel)?st.guideLevel:'A1'}
+function guidePosition(){
+  const lang=guideLanguage(),level=guideLevel(),rows=builtInCurricula[lang].lessons.filter(r=>r[0]===level);
+  const next=rows.findIndex((_,i)=>courseHistory[lang+':'+level+':'+i]!==true);
+  return {lang,level,rows,index:next<0?0:next,done:next<0};
+}
+function guideSet(key,value){
+  if(key==='language'&&backupOwn(builtInCurricula,value)){st.guideLang=value;st.guideLevel='A1'}
+  else if(key==='level'&&courseLevelList.includes(value))st.guideLevel=value;
+  else if(key==='goal'&&guideGoals.includes(value))st.goal=value;
+  else return;
+  save();render();
+}
+function startGuided(){
+  const g=guidePosition();
+  courseLang=g.lang;currLevel=g.level;lessonN=g.index;courseAnswer='';
+  if(DATA[g.lang]&&g.lang!==st.base)st.lang=g.lang;
+  save();go('course');
+}
+function startEnglishHospitality(){
+  const rows=builtInCurricula.en.lessons.filter(r=>r[0]==='B1');
+  const first=rows.indexOf(englishHospitalityPractice[0]);
+  const next=rows.findIndex((_,i)=>i>=first&&courseHistory['en:B1:'+i]!==true);
+  courseLang='en';currLevel='B1';lessonN=next<0?first:next;courseAnswer='';go('course');
+}
+function guideCard(){
+  const g=guidePosition(),row=g.rows[g.index];
+  const labels={المطبخ:'مواقف المطبخ',العمل:'مواقف العمل',السفر:'مواقف السفر'};
+  const options=(items,current)=>items.map(([code,label])=>'<option value="'+esc(code)+'" '+(code===current?'selected':'')+'>'+esc(label)+'</option>').join('');
+  return '<section class="card" aria-label="ابدأ التعلم"><h2>كمّل التعلّم</h2>'+
+    '<p class="small">'+esc(langName(g.lang,'ar'))+' · '+g.level+' · '+esc(g.done?'راجع الدروس المكتملة':row[1])+'</p>'+
+    '<button id="guided-entry" class="primary full" onclick="startGuided()">افتح درس الأوفلاين</button>'+
+    '<details><summary>اختَر اللغة والهدف والمستوى</summary><label for="guide-language">اللغة</label>'+
+    '<select id="guide-language" onchange="guideSet(\'language\',this.value)">'+options(Object.keys(builtInCurricula).map(c=>[c,langName(c,'ar')]),g.lang)+'</select>'+
+    '<label for="guide-goal">هدفك</label><select id="guide-goal" onchange="guideSet(\'goal\',this.value)">'+options(guideGoals.map(x=>[x,x]),st.goal)+'</select>'+
+    '<label for="guide-level">من أين تبدأ؟</label><select id="guide-level" onchange="guideSet(\'level\',this.value)">'+options(courseLevelList.map(x=>[x,x]),g.level)+'</select>'+
+    '<p class="small">لو لسه بتبدأ اختَر A1. اختيار المستوى هنا توجيه للتدريب، مش اختبار أو شهادة.</p></details>'+
+    btn('راجع العبارات المستحقة','startGuideReview()')+
+    (g.lang==='en'&&['العمل','المطبخ'].includes(st.goal)?btn('تدرّب على وردية مطعم · B1','startEnglishHospitality()'):'')+
+    (labels[st.goal]?btn(labels[st.goal],st.goal==='المطبخ'?'openCat(5)':st.goal==='السفر'?'openCat(3)':'openCat(4)'):'')+
+    '</section>';
+}
+function startGuideReview(){
+  const g=guidePosition();
+  if(DATA[g.lang]&&g.lang!==st.base){st.lang=g.lang;save()}
+  else{notify('اختر لغة مختلفة عن لغة المعاني من الإعدادات.');return}
+  const cards=due();
+  if(cards.length)startQuiz(cards,'choice');
+  else{go('tutor')}
+}
+const previousRender=render;render=function(){if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML;if(page==='home')$('app').innerHTML=guideCard()+$('app').innerHTML};
 render();
 
 </script></body></html>

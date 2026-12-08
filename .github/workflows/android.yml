@@ -35,6 +35,7 @@ jobs:
         run: |
           node test-core.cjs
           node tests/backup-roundtrip.cjs
+          node tests/guided-learning.cjs
           node scripts/test-webview-policy.cjs
           node tests/phoneme-ui.cjs
           if [ -f test-curriculum.cjs ]; then node test-curriculum.cjs; fi
