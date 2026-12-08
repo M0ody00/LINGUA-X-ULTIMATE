@@ -1,7 +1,7 @@
 name: Android APK
 on:
   push:
-    branches: [main]
+    branches: [main, lingua-x-ultimate-integration]
   workflow_dispatch:
 permissions:
   contents: write
@@ -32,7 +32,14 @@ jobs:
         with:
           gradle-version: '8.9'
       - name: Regression tests
-        run: node test-core.cjs
+        run: |
+          node test-core.cjs
+          if [ -f test-curriculum.cjs ]; then node test-curriculum.cjs; fi
+          if [ -f tests/java/com/linguax/app/AudioSignalAnalyzerTest.java ]; then
+            mkdir -p "$RUNNER_TEMP/audio-test"
+            javac -d "$RUNNER_TEMP/audio-test" app/src/main/java/com/linguax/app/AudioSignalAnalyzer.java tests/java/com/linguax/app/AudioSignalAnalyzerTest.java
+            java -cp "$RUNNER_TEMP/audio-test" com.linguax.app.AudioSignalAnalyzerTest
+          fi
       - name: Build and lint
         shell: bash
         run: |
@@ -62,6 +69,7 @@ jobs:
           name: LINGUA-X-extended-preview
           path: dist/
       - name: Publish verified preview
+        if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
