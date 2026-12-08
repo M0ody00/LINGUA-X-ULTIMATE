@@ -13,12 +13,12 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-java@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
       - name: SDK (preinstalled runner tools)
@@ -28,20 +28,34 @@ jobs:
           test -x "$SDKMANAGER"
           (yes || true) | "$SDKMANAGER" --licenses >/dev/null
           "$SDKMANAGER" 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v5
         with:
           gradle-version: '8.9'
       - name: Regression tests
         run: node test-core.cjs
       - name: Build and lint
-        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+        shell: bash
+        run: |
+          gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Print lint diagnostics
+        if: always()
+        shell: bash
+        run: |
+          find app/build -name 'lint-results-debug.txt' -type f -print -exec cat {} \\; 
+      - name: Upload lint report
+        if: always()
+        uses: actions/upload-artifact@v5
+        with:
+          name: lint-report
+          path: app/build/reports/lint-results-debug.*
+          if-no-files-found: ignore
       - name: Verify APK
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/LINGUA-X-extended-preview.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
           (cd dist && sha256sum LINGUA-X-extended-preview.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v5
         with:
           name: LINGUA-X-extended-preview
           path: dist/
