@@ -6,6 +6,11 @@ import json
 from pathlib import Path
 from zipfile import ZipFile
 
+# AGP regenerates these two ART profiles against the resulting DEX. Their
+# hashes are reported, but need not match when code is optimized.
+GENERATED_PROFILES = frozenset(('assets/dexopt/baseline.prof',
+                                'assets/dexopt/baseline.profm'))
+
 def inspect(path):
     groups = {}
     with ZipFile(path) as apk:
@@ -15,11 +20,15 @@ def inspect(path):
             group = '/'.join(parts[:2]) if len(parts) > 2 and parts[0] == 'lib' else parts[0] if len(parts) > 1 else 'root'
             groups[group] = groups.get(group, 0) + member.compress_size
         assets = {name: hashlib.sha256(apk.read(name)).hexdigest()
-                  for name in entries if name.startswith('assets/')}
-        natives = [name for name in entries if name.startswith('lib/') and name.endswith('.so')]
+                  for name in entries
+                  if name.startswith('assets/') and name not in GENERATED_PROFILES}
+        profiles = {name: hashlib.sha256(apk.read(name)).hexdigest()
+                    for name in entries.keys() & GENERATED_PROFILES}
+        natives = {name: hashlib.sha256(apk.read(name)).hexdigest()
+                   for name in entries if name.startswith('lib/') and name.endswith('.so')}
         assert 'assets/index.html' in assets, 'Offline app entry missing'
     return {'apk_bytes': Path(path).stat().st_size, 'compressed_entry_bytes': groups,
-            'assets': assets, 'native_libraries': sorted(natives)}
+            'assets': assets, 'generated_art_profiles': profiles, 'native_libraries': natives}
 
 def compare(base, candidate):
     if base['assets'] != candidate['assets']:
@@ -28,8 +37,14 @@ def compare(base, candidate):
                 'added': sorted(new.keys() - old.keys()),
                 'changed': sorted(k for k in old.keys() & new.keys() if old[k] != new[k])}
         raise SystemExit('Offline asset inventory differs: ' + json.dumps(diff, sort_keys=True))
+    if base['generated_art_profiles'].keys() != candidate['generated_art_profiles'].keys():
+        raise SystemExit('Generated ART profiles were added or lost')
     if base['native_libraries'] != candidate['native_libraries']:
-        raise SystemExit('Native library coverage changed')
+        old, new = base['native_libraries'], candidate['native_libraries']
+        diff = {'missing': sorted(old.keys() - new.keys()),
+                'added': sorted(new.keys() - old.keys()),
+                'changed': sorted(k for k in old.keys() & new.keys() if old[k] != new[k])}
+        raise SystemExit('Native library inventory differs: ' + json.dumps(diff, sort_keys=True))
     return base['apk_bytes'] - candidate['apk_bytes']
 
 if __name__ == '__main__':
