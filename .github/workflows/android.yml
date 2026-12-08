@@ -34,6 +34,7 @@ jobs:
       - name: Regression tests
         run: |
           node test-core.cjs
+          node scripts/test-webview-policy.cjs
           if [ -f test-curriculum.cjs ]; then node test-curriculum.cjs; fi
           if [ -f tests/java/com/linguax/app/AudioSignalAnalyzerTest.java ]; then
             mkdir -p "$RUNNER_TEMP/audio-test"
@@ -68,3 +69,44 @@ jobs:
         with:
           name: LINGUA-X-extended-preview
           path: dist/
+  smoke:
+    needs: apk
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [29, 36]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v7
+        with:
+          name: LINGUA-X-extended-preview
+          path: candidate
+      - name: Prepare emulator
+        env:
+          API: ${{ matrix.api }}
+        run: |
+          SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
+          AVDMANAGER="$(dirname "$SDKMANAGER")/avdmanager"
+          image="system-images;android-${API};google_apis;x86_64"
+          (yes || true) | "$SDKMANAGER" --licenses >/dev/null
+          "$SDKMANAGER" 'platform-tools' 'emulator' "$image"
+          test -e /dev/kvm
+          # Applies only to the isolated GitHub runner.
+          sudo chown "$USER" /dev/kvm
+          echo no | "$AVDMANAGER" create avd --force --name lingua-smoke --package "$image"
+          "$ANDROID_HOME/emulator/emulator" -avd lingua-smoke -port 5554 -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect > emulator.log 2>&1 &
+      - name: Launch and read offline academy
+        run: |
+          export PATH="$ANDROID_HOME/platform-tools:$PATH"
+          bash scripts/android-launch-smoke.sh candidate/LINGUA-X-extended-preview.apk
+      - name: Upload emulator evidence
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: android-${{ matrix.api }}-smoke
+          path: |
+            smoke-evidence/
+            emulator.log
+          if-no-files-found: ignore
