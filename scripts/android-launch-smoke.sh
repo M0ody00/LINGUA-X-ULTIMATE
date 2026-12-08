@@ -43,9 +43,10 @@ capture() {
 }
 
 locate() {
-  python3 - "$out/window.xml" "$1" "$2" <<'PY'
+  python3 - "$out/window.xml" "$1" "$2" "$3" "$height" <<'PY'
 import re, sys, xml.etree.ElementTree as ET
-path, target, match = sys.argv[1:]
+path, target, match, action, height = sys.argv[1:]
+height = int(height)
 try:
     root = ET.parse(path).getroot()
 except (ET.ParseError, OSError):
@@ -58,7 +59,7 @@ for node in root.iter("node"):
     bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
     if len(bounds) == 4:
         a, b, c, d = bounds
-        if c > a and d > b:
+        if c > a and d > b and (action != "tap" or (b+d)//2 < height*87//100):
             points.append(((c-a)*(d-b),(a+c)//2,(b+d)//2))
 if not points:
     sys.exit(1)
@@ -74,7 +75,7 @@ height=${dimensions#*x}
 find_ui() {
   local goal=$1 mode=$2 action=$3 attempt xy x y
   for attempt in {1..10}; do
-    if capture && xy=$(locate "$goal" "$mode"); then
+    if capture && xy=$(locate "$goal" "$mode" "$action"); then
       if [[ "$action" == tap ]]; then
         read -r x y <<< "$xy"
         "${adb[@]}" shell input tap "$x" "$y"
@@ -103,7 +104,7 @@ evidence() {
   "${adb[@]}" exec-out screencap -p > "$out/failure.png" || true
 }
 trap evidence ERR
-find_ui 'فتح دروس الأكاديمية' contains tap
+find_ui 'افتح درس الأوفلاين' exact tap
 find_ui 'أكاديمية اللغات' contains check
 find_ui 'التعارف وفعل' contains check
 cp "$out/window.xml" "$out/lesson.xml"
@@ -115,7 +116,7 @@ cp "$out/window.xml" "$out/answered.xml"
 "${adb[@]}" shell am force-stop com.linguax.app
 "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/restart.txt"
 grep -q 'Status: ok' "$out/restart.txt"
-find_ui 'فتح دروس الأكاديمية' contains tap
+find_ui 'افتح درس الأوفلاين' exact tap
 find_ui 'أكاديمية اللغات' contains check
 find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
 cp "$out/window.xml" "$out/progress-after-restart.xml"

@@ -52,6 +52,7 @@ function validateBackup(raw){
   }
   const state={...defaults,lang:v.lang,base:v.base,records,days:v.days,xp:v.xp,
     goal:['محادثة','السفر','العمل','المطبخ','التعلم العام'].includes(v.goal)?v.goal:defaults.goal,level:backupText(v.level,80)?v.level:defaults.level,
+    guideLang:backupOwn(builtInCurricula,v.guideLang)?v.guideLang:'en',guideLevel:courseLevelList.includes(v.guideLevel)?v.guideLevel:'A1',
     theme:v.theme==='light'?'light':'dark',font:Math.max(14,Math.min(23,Number(v.font)||16)),
     rate:Math.max(.5,Math.min(1.2,Number(v.rate)||.85)),minutes:[5,10,15,20,30,45,60].includes(v.minutes)?v.minutes:20};
   if(!modern)return {state};
@@ -389,7 +390,52 @@ aiFeedback=function(result,error){
   catch(e){courseStatus='تعذر حفظ الدرس. الرد متاح في صفحة المدرس.'}}
   if(page==='plan'||page==='ai')render();
 };
-const previousRender=render;render=function(){if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML};
+const guideGoals=['محادثة','السفر','العمل','المطبخ','التعلم العام'];
+function guideLanguage(){return backupOwn(builtInCurricula,st.guideLang)?st.guideLang:'en'}
+function guideLevel(){return courseLevelList.includes(st.guideLevel)?st.guideLevel:'A1'}
+function guidePosition(){
+  const lang=guideLanguage(),level=guideLevel(),rows=builtInCurricula[lang].lessons.filter(r=>r[0]===level);
+  const next=rows.findIndex((_,i)=>courseHistory[lang+':'+level+':'+i]!==true);
+  return {lang,level,rows,index:next<0?0:next,done:next<0};
+}
+function guideSet(key,value){
+  if(key==='language'&&backupOwn(builtInCurricula,value)){st.guideLang=value;st.guideLevel='A1'}
+  else if(key==='level'&&courseLevelList.includes(value))st.guideLevel=value;
+  else if(key==='goal'&&guideGoals.includes(value))st.goal=value;
+  else return;
+  save();render();
+}
+function startGuided(){
+  const g=guidePosition();
+  courseLang=g.lang;currLevel=g.level;lessonN=g.index;courseAnswer='';
+  if(DATA[g.lang]&&g.lang!==st.base)st.lang=g.lang;
+  save();go('course');
+}
+function guideCard(){
+  const g=guidePosition(),row=g.rows[g.index];
+  const labels={المطبخ:'مواقف المطبخ',العمل:'مواقف العمل',السفر:'مواقف السفر'};
+  const options=(items,current)=>items.map(([code,label])=>'<option value="'+esc(code)+'" '+(code===current?'selected':'')+'>'+esc(label)+'</option>').join('');
+  return '<section class="card" aria-label="ابدأ التعلم"><h2>كمّل التعلّم</h2>'+
+    '<p class="small">'+esc(langName(g.lang,'ar'))+' · '+g.level+' · '+esc(g.done?'راجع الدروس المكتملة':row[1])+'</p>'+
+    '<button id="guided-entry" class="primary full" onclick="startGuided()">افتح درس الأوفلاين</button>'+
+    '<details><summary>اختَر اللغة والهدف والمستوى</summary><label for="guide-language">اللغة</label>'+
+    '<select id="guide-language" onchange="guideSet(\'language\',this.value)">'+options(Object.keys(builtInCurricula).map(c=>[c,langName(c,'ar')]),g.lang)+'</select>'+
+    '<label for="guide-goal">هدفك</label><select id="guide-goal" onchange="guideSet(\'goal\',this.value)">'+options(guideGoals.map(x=>[x,x]),st.goal)+'</select>'+
+    '<label for="guide-level">من أين تبدأ؟</label><select id="guide-level" onchange="guideSet(\'level\',this.value)">'+options(courseLevelList.map(x=>[x,x]),g.level)+'</select>'+
+    '<p class="small">لو لسه بتبدأ اختَر A1. اختيار المستوى هنا توجيه للتدريب، مش اختبار أو شهادة.</p></details>'+
+    btn('راجع العبارات المستحقة','startGuideReview()')+
+    (labels[st.goal]?btn(labels[st.goal],st.goal==='المطبخ'?'openCat(5)':st.goal==='السفر'?'openCat(3)':'openCat(4)'):'')+
+    '</section>';
+}
+function startGuideReview(){
+  const g=guidePosition();
+  if(DATA[g.lang]&&g.lang!==st.base){st.lang=g.lang;save()}
+  else{notify('اختر لغة مختلفة عن لغة المعاني من الإعدادات.');return}
+  const cards=due();
+  if(cards.length)startQuiz(cards,'choice');
+  else{go('tutor')}
+}
+const previousRender=render;render=function(){if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML;if(page==='home')$('app').innerHTML=guideCard()+$('app').innerHTML};
 render();
 
 </script></body></html>
