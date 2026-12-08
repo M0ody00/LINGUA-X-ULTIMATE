@@ -27,10 +27,10 @@ jobs:
           SDKMANAGER=$(find "$ANDROID_HOME/cmdline-tools" -name sdkmanager -type f | sort -V | tail -n 1)
           test -x "$SDKMANAGER"
           (yes || true) | "$SDKMANAGER" --licenses >/dev/null
-          "$SDKMANAGER" 'platforms;android-37' 'build-tools;36.0.0' 'platform-tools'
+          "$SDKMANAGER" 'platforms;android-36' 'build-tools;35.0.0' 'platform-tools'
       - uses: gradle/actions/setup-gradle@v5
         with:
-          gradle-version: '9.3.1'
+          gradle-version: '8.13'
       - name: Regression tests
         run: |
           node test-core.cjs
@@ -62,7 +62,7 @@ jobs:
         run: |
           mkdir -p dist
           cp app/build/outputs/apk/debug/app-debug.apk dist/LINGUA-X-extended-preview.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
           (cd dist && sha256sum LINGUA-X-extended-preview.apk > SHA256SUMS.txt)
       - uses: actions/upload-artifact@v6
         with:
