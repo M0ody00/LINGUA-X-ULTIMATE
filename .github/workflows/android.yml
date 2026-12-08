@@ -41,10 +41,12 @@ jobs:
         if: always()
         shell: bash
         run: |
-          find app/build -name 'lint-results-debug.txt' -type f -print -exec cat {} \\; 
+          if [ -d app/build ]; then
+            find app/build -name 'lint-results-debug.txt' -type f -print -exec cat {} +
+          fi
       - name: Upload lint report
         if: always()
-        uses: actions/upload-artifact@v5
+        uses: actions/upload-artifact@v6
         with:
           name: lint-report
           path: app/build/reports/lint-results-debug.*
@@ -55,7 +57,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk dist/LINGUA-X-extended-preview.apk
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LINGUA-X-extended-preview.apk
           (cd dist && sha256sum LINGUA-X-extended-preview.apk > SHA256SUMS.txt)
-      - uses: actions/upload-artifact@v5
+      - uses: actions/upload-artifact@v6
         with:
           name: LINGUA-X-extended-preview
           path: dist/
