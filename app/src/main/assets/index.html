@@ -129,7 +129,41 @@ function courseCompleted(){return courseRows().filter((_,i)=>courseHistory[cours
 function coursePage(){let rows=courseRows(),r=rows[lessonN%rows.length];return head('أكاديمية اللغات',courseCoverage())+'<div class="card"><label>اللغة</label><select onchange="courseLang=this.value;lessonN=0;courseAnswer=\'\';render()">'+courseOptions()+'</select><label>المستوى</label><select onchange="currLevel=this.value;lessonN=0;courseAnswer=\'\';render()">'+courseLevelList.map(x=>'<option '+(x===currLevel?'selected':'')+'>'+x+'</option>').join('')+'</select><p class="small">'+courseCompleted()+' / '+rows.length+' دروس أجبت عنها بشكل صحيح</p><label>الدرس</label><select onchange="lessonN=+this.value;courseAnswer=\'\';render()">'+rows.map((x,i)=>'<option value="'+i+'" '+(i===lessonN?'selected':'')+'>'+(i+1)+'. '+esc(x[1])+'</option>').join('')+'</select></div><div class="card hero"><h2>'+esc(r[1])+'</h2><p>'+esc(r[2])+'</p><p class="foreign" dir="ltr">'+esc(r[3])+'</p>'+btn('🔊 استمع للمثال','speakCourse()')+'</div><div class="card"><h2>تدريب تطبيقي</h2><p dir="ltr">'+esc(r[4])+'</p>'+[r[5],r[6],r[7]].sort((a,b)=>a.localeCompare(b)).map(x=>btn(esc(x),"answerCourse("+[r[5],r[6],r[7]].indexOf(x)+")")).join('')+'<p aria-live="polite">'+esc(courseAnswer)+'</p>'+btn('التالي','lessonN=(lessonN+1)%courseRows().length;courseAnswer=\'\';render()',true)+'</div><div class="card"><h2>درس شخصي لأي لغة</h2><p>الدروس المدمجة مواد تدريبية موجزة وليست مناهج كاملة أو شهادة مستوى. كتالوج اللغات يشمل لغات بلا دروس مدمجة؛ يمكن استيراد درس أو إنشاؤه عبر المدرس المتصل في الخطة الشخصية.</p>'+btn('فتح الخطة الشخصية',"go(\'plan\')")+'</div>'}
 function speakCourse(){let r=courseRows()[lessonN];if(bridge())bridge().speak(r[3],activeCurriculum().locale,st.rate);else notify('النطق متاح عبر Android')}
 function answerCourse(n){let r=courseRows()[lessonN];courseAnswer=n===0?'✓ إجابة صحيحة':'راجع القاعدة. الإجابة: '+r[5];if(n===0){courseHistory[courseIdentity()]=true;try{localStorage.setItem(courseHistoryKey,JSON.stringify(courseHistory))}catch(e){}}render()}
-function aiPage(){return head('المدرس التوليدي','اتصال اختياري بمزود متوافق مع OpenAI Chat Completions عبر HTTPS')+'<div class="card"><h2>تدريب ذكي بدون إنترنت</h2><p>يجهز تدريبًا من العبارات المحفوظة للغتك الحالية، ويركز على المستحق والأضعف. لا يحتاج حسابًا أو نموذجًا توليديًا.</p>'+btn('تدريب المفردات',"offlineTutorStart('choice')",true)+btn('تدريب الاستماع',"offlineTutorStart('listen')")+btn('تدريب الكتابة',"offlineTutorStart('write')")+'</div><div class="card"><label>عنوان HTTPS الكامل لنقطة Chat Completions</label><input dir="ltr" placeholder="https://your-host/v1/chat/completions" value="'+esc(modelConfig.url)+'" oninput="modelConfig.url=this.value"><label>اسم النموذج</label><input dir="ltr" value="'+esc(modelConfig.model)+'" oninput="modelConfig.model=this.value"><label>مفتاح API (اختياري، في الذاكرة فقط)</label><input dir="ltr" type="password" oninput="modelConfig.token=this.value"><p class="small">لا يوجد اشتراك أو نموذج مضمن. قد يفرض المزود تكلفة. النص الذي ترسله ينتقل إلى المزود الذي تختاره؛ لا ترسل بيانات حساسة.</p></div><div class="card"><label>اللغة المستهدفة</label><select onchange="aiTarget=this.value">'+worldCodes.map(c=>'<option value="'+c+'" '+(aiTarget===c?'selected':'')+'>'+esc(langName(c,'ar'))+'</option>').join('')+'</select><label>اسأل المدرس</label><textarea id="aiPrompt" rows="4" placeholder="اشرح قاعدة أو صحح جملة أو حاكِ مقابلة عمل"></textarea>'+btn(aiBusy?'جارٍ الاتصال…':'إرسال السؤال','sendAI()',true)+'</div><div class="card" aria-live="polite"><h2>رد المدرس</h2><p style="white-space:pre-wrap" dir="auto">'+esc(lastAI||'لم يبدأ الحوار بعد.')+'</p>'+(lastAI?btn('نسخ الرد إلى نسخة احتياطية','saveAIText()'):'')+'</div>'}
+let localTutorState='unknown',localTutorMessage='',localTutorBusy=false,localTutorAnswer='';
+function localTutorPanel(){
+  const native=bridge();
+  if(!native||typeof native.localTutorStatus!=='function')return '';
+  const state={unknown:'افحص التوافق والنموذج',missing:'لم يُستورد النموذج',ready:'النموذج موجود؛ التشغيل يحتاج تجربة على الجهاز',unsupported:'الجهاز غير مؤهل للنموذج'}[localTutorState];
+  return '<div class="card"><h2>مدرس توليدي على الجهاز</h2><p>لا يحتاج اتصالًا بعد الاستيراد ولا يرسل سؤالك. يستخدم نموذج Gemma 3 1B Q4 المخصص لـ MediaPipe؛ النموذج مش مدمج وحجمه حوالي ٥٥٥ ميجابايت. النتائج تحتاج مراجعة.</p><p dir="ltr" style="overflow-wrap:anywhere">Gemma3-1B-IT_multi-prefill-seq_q4_ekv2048.task</p><p aria-live="polite">'+esc(localTutorMessage||state)+'</p>'+
+    (localTutorBusy?'':btn('افحص الحالة','refreshLocalTutor()'))+
+    (localTutorState==='missing'&&!localTutorBusy?btn('استورد ملف النموذج .task','importLocalTutor()'):'')+
+    (localTutorAnswer?'<p style="white-space:pre-wrap;overflow-wrap:anywhere" dir="auto">'+esc(localTutorAnswer)+'</p>':'')+'</div>';
+}
+function refreshLocalTutor(){if(!localTutorBusy&&bridge())bridge().localTutorStatus()}
+function importLocalTutor(){
+  if(localTutorBusy||localTutorState!=='missing'||!bridge())return;
+  localTutorBusy=true;localTutorMessage='جارٍ اختيار النموذج أو استيراده…';
+  try{bridge().importTutorModel()}catch(e){localTutorStatusFeedback('missing','تعذر بدء الاستيراد.')}
+}
+function localTutorStatusFeedback(state,message){
+  if(!['ready','missing','unsupported'].includes(state))return;
+  localTutorState=state;localTutorMessage=message||'';localTutorBusy=false;
+  if(page==='ai')render();
+}
+function askLocalTutor(){
+  if(localTutorBusy||localTutorState!=='ready'||!bridge())return;
+  const field=$('aiPrompt'),text=field&&field.value.trim();
+  if(!text||text.length>2500){notify('اكتب سؤالًا من ١ إلى ٢٥٠٠ حرف');return}
+  localTutorBusy=true;localTutorAnswer='';localTutorMessage='جارٍ توليد الرد على الجهاز…'; render();
+  try{bridge().askTutorOffline(langName(aiTarget,'en'),text)}
+  catch(e){offlineTutorFeedback('','تعذر بدء التوليد المحلي.')}
+}
+function offlineTutorFeedback(answer,error){
+  if(!localTutorBusy)return;
+  localTutorBusy=false;localTutorAnswer=error?'':answer;localTutorMessage=error||'اكتمل التوليد على الجهاز.';
+  if(page==='ai')render();
+}
+function aiPage(){return head('المدرس التوليدي','توليد على الجهاز بعد استيراد نموذج أو اتصال اختياري بمزود HTTPS')+localTutorPanel()+'<div class="card"><h2>تدريب ذكي بدون إنترنت</h2><p>يجهز تدريبًا من العبارات المحفوظة للغتك الحالية، ويركز على المستحق والأضعف. لا يحتاج حسابًا أو نموذجًا توليديًا.</p>'+btn('تدريب المفردات',"offlineTutorStart('choice')",true)+btn('تدريب الاستماع',"offlineTutorStart('listen')")+btn('تدريب الكتابة',"offlineTutorStart('write')")+'</div><div class="card"><label>عنوان HTTPS الكامل لنقطة Chat Completions</label><input dir="ltr" placeholder="https://your-host/v1/chat/completions" value="'+esc(modelConfig.url)+'" oninput="modelConfig.url=this.value"><label>اسم النموذج</label><input dir="ltr" value="'+esc(modelConfig.model)+'" oninput="modelConfig.model=this.value"><label>مفتاح API (اختياري، في الذاكرة فقط)</label><input dir="ltr" type="password" oninput="modelConfig.token=this.value"><p class="small">لا يوجد اشتراك أو نموذج مضمن. قد يفرض المزود تكلفة. النص الذي ترسله ينتقل إلى المزود الذي تختاره؛ لا ترسل بيانات حساسة.</p></div><div class="card"><label>اللغة المستهدفة</label><select onchange="aiTarget=this.value">'+worldCodes.map(c=>'<option value="'+c+'" '+(aiTarget===c?'selected':'')+'>'+esc(langName(c,'ar'))+'</option>').join('')+'</select><label>اسأل المدرس</label><textarea id="aiPrompt" rows="4" placeholder="اشرح قاعدة أو صحح جملة أو حاكِ مقابلة عمل"></textarea>'+(localTutorState==='ready'&&!localTutorBusy?btn('توليد الرد على الجهاز','askLocalTutor()',true):'')+btn(aiBusy?'جارٍ الاتصال…':'إرسال السؤال للمزود عبر الإنترنت','sendAI()')+'</div><div class="card" aria-live="polite"><h2>رد المدرس</h2><p style="white-space:pre-wrap" dir="auto">'+esc(lastAI||'لم يبدأ الحوار بعد.')+'</p>'+(lastAI?btn('نسخ الرد إلى نسخة احتياطية','saveAIText()'):'')+'</div>'}
 function saveAIText(){if(bridge())bridge().exportData(JSON.stringify({language:aiTarget,response:lastAI},null,2))}
 function offlineTutorSet(mode, cap=8, now=Date.now()){
   if(!['choice','listen','write'].includes(mode))return [];
