@@ -1,0 +1,41 @@
+#!/usr/bin/env python3
+"""Audit release candidates without weakening offline assets or device ABI coverage."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+from zipfile import ZipFile
+
+def inspect(path):
+    groups = {}
+    with ZipFile(path) as apk:
+        entries = {member.filename: member for member in apk.infolist() if not member.is_dir()}
+        for name, member in entries.items():
+            parts = name.split('/')
+            group = '/'.join(parts[:2]) if len(parts) > 2 and parts[0] == 'lib' else parts[0] if len(parts) > 1 else 'root'
+            groups[group] = groups.get(group, 0) + member.compress_size
+        assets = {name: hashlib.sha256(apk.read(name)).hexdigest()
+                  for name in entries if name.startswith('assets/')}
+        natives = [name for name in entries if name.startswith('lib/') and name.endswith('.so')]
+        assert 'assets/index.html' in assets, 'Offline app entry missing'
+    return {'apk_bytes': Path(path).stat().st_size, 'compressed_entry_bytes': groups,
+            'assets': assets, 'native_libraries': sorted(natives)}
+
+def compare(base, candidate):
+    if base['assets'] != candidate['assets']:
+        raise SystemExit('Offline assets changed')
+    if base['native_libraries'] != candidate['native_libraries']:
+        raise SystemExit('Native library coverage changed')
+    return base['apk_bytes'] - candidate['apk_bytes']
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('baseline')
+    parser.add_argument('optimized', nargs='?')
+    args = parser.parse_args()
+    base = inspect(args.baseline)
+    result = {'baseline': base}
+    if args.optimized:
+        opt = inspect(args.optimized)
+        result.update(optimized=opt, saved_bytes=compare(base, opt))
+    print(json.dumps(result, indent=2, sort_keys=True))
