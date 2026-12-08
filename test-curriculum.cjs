@@ -1,0 +1,29 @@
+const fs=require('node:fs'), vm=require('node:vm'), assert=require('node:assert/strict');
+const html=fs.readFileSync(process.argv[2]||__dirname+'/app/src/main/assets/index.html','utf8');
+const source=html.split('<script>')[1].split('</script>')[0];
+const elements=new Map(), local=new Map(), spoken=[];
+const get=id=>{if(!elements.has(id)) elements.set(id,{innerHTML:'',value:'',textContent:''});return elements.get(id);};
+const ctx=vm.createContext({console,document:{getElementById:get,body:{classList:{toggle(){}}},documentElement:{style:{setProperty(){}}}},localStorage:{getItem:k=>local.get(k),setItem:(k,v)=>local.set(k,v)},window:{scrollTo(){}},alert(){}});
+const evaluate=s=>vm.runInContext(s,ctx);
+evaluate(source);
+assert.equal(evaluate('Object.keys(builtInCurricula).sort().join(",")'),'de,en,es,fr');
+assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),108);
+for(const lang of ['fr','es']){
+  assert.equal(evaluate('builtInCurricula.'+lang+'.lessons.length'),18);
+  for(const level of ['A1','A2','B1','B2','C1','C2']){
+    evaluate('courseLang='+JSON.stringify(lang)+';currLevel='+JSON.stringify(level)+';lessonN=0;go("course")');
+    assert.equal(evaluate('courseRows().length'),3);
+    assert.equal(evaluate('new Set(courseRows().map(row=>row[1])).size'),3);
+    assert(evaluate('courseRows().every(row=>row.length===8&&row.slice(1).every(v=>typeof v==="string"&&v.trim().length>0)&&new Set(row.slice(5)).size===3)'));
+    assert(get('app').innerHTML.includes('108'));
+    assert(get('app').innerHTML.includes(evaluate('courseRows()[0][1]')));
+    evaluate('answerCourse(1)'); assert.equal(evaluate('courseCompleted()'),0);
+    evaluate('answerCourse(0)'); assert.equal(evaluate('courseCompleted()'),1);
+    assert.equal(JSON.parse(local.get('linguax.course.progress.v1'))[lang+':'+level+':0'],true);
+  }
+}
+assert.equal(evaluate('builtInCurricula.fr.locale'),'fr-FR');
+assert.equal(evaluate('builtInCurricula.es.locale'),'es-ES');
+assert(evaluate('worldCodes.length>=100'));
+assert(get('app').innerHTML.includes('ليست مناهج كاملة'));
+console.log('PASS: French and Spanish originals open offline in the academy at every CEFR level; content schema, correct answers, and isolated progress pass. This mock DOM test does not validate Android or CEFR accreditation.');
