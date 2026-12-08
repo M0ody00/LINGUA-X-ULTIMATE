@@ -65,5 +65,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release view v1.2-preview >/dev/null 2>&1 || gh release create v1.2-preview --target "$GITHUB_SHA" --prerelease --title "LINGUA X extended preview" --notes "Debug APK; not a final Ultimate release. No physical-device validation."
-          gh release upload v1.2-preview dist/* --clobber
+          gh release view v1.3-preview >/dev/null 2>&1 || gh release create v1.3-preview --target "$GITHUB_SHA" --prerelease --title "LINGUA X extended preview" --notes "Debug APK; not a final Ultimate release. No physical-device validation."
+          gh release upload v1.3-preview dist/* --clobber

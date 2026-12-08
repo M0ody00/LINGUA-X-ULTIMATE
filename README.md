@@ -7,3 +7,5 @@ Android 10+ offline phrase-learning application. Includes 15 packs with 48 align
 Added a structured 72-topic outline for each catalog language, plus on-demand generated or imported lessons saved locally. Outlines are not complete authored curricula. Permission checks occur at microphone capture, and lint diagnostics are printed and uploaded on CI even if build fails.
 
 Added 36 German mini lessons across all six CEFR labels, with interactive exercises and local completion tracking for both English and German. Fixed Android file picker for plain-text course imports. These are supplemental mini lessons, not complete proficiency curricula.
+
+Target API raised to 35 with Android 15 inset handling, explicit cloud/device-transfer backup exclusions, local-page Content Security Policy and WebView popup/mixed-content restrictions. JavaScript is intentionally required for the offline lesson interface; its security-related lint advisory must be reviewed rather than globally suppressed. Android 15 physical-device layout remains unverified.
