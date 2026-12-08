@@ -1,0 +1,49 @@
+name: Android APK
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: android-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: android-actions/setup-android@v3
+      - name: SDK
+        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - name: Regression tests
+        run: node test-core.cjs
+      - name: Build and lint
+        run: gradle --no-daemon :app:assembleDebug :app:lintDebug
+      - name: Verify APK
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/LINGUA-X-preview.apk
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose dist/LINGUA-X-preview.apk
+          (cd dist && sha256sum LINGUA-X-preview.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LINGUA-X-preview
+          path: dist/
+      - name: Publish verified preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view v1.1-preview >/dev/null 2>&1 || gh release create v1.1-preview --target "$GITHUB_SHA" --prerelease --title "LINGUA X expanded preview" --notes "Debug APK; not a final Ultimate release. No physical-device validation."
+          gh release upload v1.1-preview dist/* --clobber

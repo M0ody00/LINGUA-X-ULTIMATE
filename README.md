@@ -1,1 +1,2 @@
-# LINGUA-X-ULTIMATE
+# LINGUA X — Expanded preview
+Android 10+ offline phrase-learning application. Includes 15 packs with 48 aligned phrases each, cards, quizzes, spaced review, local progress, dictionary, scenarios, settings, grammar for six languages, reading, symbolic visual learning, games, rule-based tutor, skill analytics and basic exams. Native Android TTS and speech recognition require supported device services. Not a complete CEFR course, not an open-ended generative AI tutor, and not camera recognition. Debug-signed build for evaluation only. No claim of physical-device validation. Build: Gradle 8.9, JDK 17, SDK 35. CI runs JS regression tests, Android lint, APK assembly and signature verification.
