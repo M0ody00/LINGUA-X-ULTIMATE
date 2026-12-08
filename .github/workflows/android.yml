@@ -138,5 +138,5 @@ jobs:
           apk=app/build/outputs/apk/debug/app-debug.apk
           unzip -Z1 "$apk" > apk-files.txt
           grep -q '^lib/arm64-v8a/liblinguax_phonemes.so$' apk-files.txt
-          grep -q '^assets/phonemes/' apk-files.txt
+          grep -q '^assets/phoneme/' apk-files.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"

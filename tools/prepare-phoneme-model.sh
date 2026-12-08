@@ -21,6 +21,8 @@ ps="$scratch/pocketsphinx-$rev"
 # Upstream 5.0.4 uses the outermost CMake paths for its headers even when built as a subproject.
 sed -i -e 's/[$]{CMAKE_SOURCE_DIR}/${PROJECT_SOURCE_DIR}/g' \
        -e 's/[$]{CMAKE_BINARY_DIR}/${PROJECT_BINARY_DIR}/g' "$ps/src/CMakeLists.txt"
+# Standalone-only executables depend on upstream's top-level check target; skip them.
+sed -i -E '/^[[:space:]]*add_subdirectory\((model|doxygen|programs|examples)\)$/d' "$ps/CMakeLists.txt"
 assets="$base/assets/phoneme/en-us-5.0.4"
 mkdir -p "$assets/acoustic" "$base/pocketsphinx"
 for file in feat.params mdef means noisedict sendump transition_matrices variances; do
