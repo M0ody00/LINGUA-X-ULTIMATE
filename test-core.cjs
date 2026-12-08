@@ -21,7 +21,7 @@ assert.equal(ev('page'),'home');
 ev("aiFeedback('late duplicate','')");assert.equal(ev("savedCourses['de:B1:2']"),answer.trim());
 assert.equal(ev("modelConfig.url='https://user:secret@example.com';runAI('chat','hello')"),false);
 assert.equal(aiCalls.length,1);
-console.log('PASS: local tutor practice, provider validation and correct lesson persistence after navigation.');
+console.log('PASS: offline practice, provider validation and correct lesson persistence after navigation.');
 ev("setLang('de'); go('camera'); cameraFeedback('Chair · 93%\\nFurniture · 88%',''); cameraToTranslation()");
 assert.equal(ev('page'),'translate');
 assert.equal(get('trFrom').value,'en');

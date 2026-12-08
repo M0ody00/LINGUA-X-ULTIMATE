@@ -21,7 +21,6 @@ function failedChecks(report, commit) {
   }
   if (reviewed.size < 100) fail.push(`Only ${reviewed.size}/100 languages meet reviewed curriculum requirements.`);
   for (const [feature, name] of [
-    ['localTutor', 'Local generative tutor'],
     ['phonemeScoring', 'Acoustic phoneme evaluation'],
     ['cameraAndMic', 'Native camera/mic behavior'],
     ['upgradeData', 'Progress preservation and update signing'],

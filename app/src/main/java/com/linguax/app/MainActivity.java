@@ -34,50 +34,8 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.nio.charset.StandardCharsets;
 public class MainActivity extends ComponentActivity {
-private static final int LOCAL_MODEL_REQUEST = 61;
-private final ExecutorService localTutorWorker = Executors.newSingleThreadExecutor();
-private final AtomicBoolean localTutorBusy = new AtomicBoolean(false);
-private LocalTutor localTutor;
-
-private void localModelStatus(String error) {
-    String reason = localTutor.unsupportedReason();
-    if (!reason.isEmpty()) callback("localTutorStatusFeedback", "unsupported", reason);
-    else callback("localTutorStatusFeedback", localTutor.hasModel() ? "ready" : "missing", error);
-}
-private void selectLocalModel() {
-    if (!localTutor.unsupportedReason().isEmpty()) { localModelStatus(""); return; }
-    if (!localTutorBusy.compareAndSet(false, true)) {
-        localModelStatus("في عملية محلية شغّالة بالفعل."); return;
-    }
-    try {
-        Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
-        picker.addCategory(Intent.CATEGORY_OPENABLE);
-        picker.setType("*/*");
-        picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
-        startActivityForResult(picker, LOCAL_MODEL_REQUEST);
-    } catch (RuntimeException error) {
-        localTutorBusy.set(false);
-        localModelStatus("تعذر فتح مدير الملفات.");
-    }
-}
-private void onLocalModelSelected(int result, Intent data) {
-    if (result != RESULT_OK || data == null || data.getData() == null) {
-        localTutorBusy.set(false);
-        localModelStatus("تم إلغاء اختيار النموذج."); return;
-    }
-    android.net.Uri uri = data.getData();
-    localTutorWorker.execute(() -> {
-        String error = "";
-        try { localTutor.importModel(uri); }
-        catch (java.io.IOException e) { error = e.getMessage(); }
-        catch (RuntimeException e) { error = "تعذر قراءة ملف النموذج."; }
-        finally { localTutorBusy.set(false); }
-        localModelStatus(error);
-    });
-}
-
 private final ExecutorService worker=Executors.newSingleThreadExecutor(); private final ExecutorService sensorWorker=Executors.newSingleThreadExecutor(); private volatile int recordingGeneration; private String pendingPhonemePhrase; private boolean microphonePromptOpen; private final AtomicBoolean recording=new AtomicBoolean(false); private volatile boolean destroyed=false; private WebView view; private TextToSpeech tts; private boolean ready; private int phraseId; private String phraseLocale=""; private String pendingExport; private ValueCallback<android.net.Uri[]> fileCallback;
-@Override public void onCreate(Bundle state){super.onCreate(state);localTutor=new LocalTutor(this);view=new WebView(this);setContentView(view);getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(!destroyed&&view!=null)view.evaluateJavascript("go('home')",null);}});if(android.os.Build.VERSION.SDK_INT>=35){view.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});view.requestApplyInsets();}getWindow().setStatusBarColor(0xff10172a);getWindow().setNavigationBarColor(0xff10172a);WebSettings s=view.getSettings();s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !"file:///android_asset/index.html".equals(r.getUrl().toString());}});view.setWebChromeClient(new WebChromeClient(){@Override public boolean onCreateWindow(WebView w,boolean dialog,boolean gesture,android.os.Message msg){return false;}@Override public boolean onShowFileChooser(WebView w,ValueCallback<android.net.Uri[]> cb,FileChooserParams p){if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=cb;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);String[] accepts=p.getAcceptTypes();boolean plain=false;for(String type:accepts){if("text/plain".equals(type)||".txt".equals(type))plain=true;}i.setType(plain?"text/plain":"application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,43);return true;}catch(Exception e){fileCallback=null;cb.onReceiveValue(null);return true;}}});view.addJavascriptInterface(new Bridge(),"Android");tts=new TextToSpeech(this,status->ready=status==TextToSpeech.SUCCESS);view.loadUrl("file:///android_asset/index.html");}
+@Override public void onCreate(Bundle state){super.onCreate(state);view=new WebView(this);setContentView(view);getOnBackPressedDispatcher().addCallback(this,new OnBackPressedCallback(true){@Override public void handleOnBackPressed(){if(!destroyed&&view!=null)view.evaluateJavascript("go('home')",null);}});if(android.os.Build.VERSION.SDK_INT>=35){view.setOnApplyWindowInsetsListener((v,insets)->{android.graphics.Insets bars=insets.getInsets(android.view.WindowInsets.Type.systemBars()|android.view.WindowInsets.Type.displayCutout()|android.view.WindowInsets.Type.ime());v.setPadding(bars.left,bars.top,bars.right,bars.bottom);return insets;});view.requestApplyInsets();}getWindow().setStatusBarColor(0xff10172a);getWindow().setNavigationBarColor(0xff10172a);WebSettings s=view.getSettings();s.setJavaScriptCanOpenWindowsAutomatically(false);s.setSupportMultipleWindows(false);s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);s.setJavaScriptEnabled(true);s.setDomStorageEnabled(true);s.setAllowFileAccess(false);s.setAllowContentAccess(true);s.setAllowFileAccessFromFileURLs(false);s.setAllowUniversalAccessFromFileURLs(false);s.setBlockNetworkLoads(true);view.setWebViewClient(new WebViewClient(){@Override public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){return !"file:///android_asset/index.html".equals(r.getUrl().toString());}});view.setWebChromeClient(new WebChromeClient(){@Override public boolean onCreateWindow(WebView w,boolean dialog,boolean gesture,android.os.Message msg){return false;}@Override public boolean onShowFileChooser(WebView w,ValueCallback<android.net.Uri[]> cb,FileChooserParams p){if(fileCallback!=null)fileCallback.onReceiveValue(null);fileCallback=cb;try{Intent i=new Intent(Intent.ACTION_OPEN_DOCUMENT);String[] accepts=p.getAcceptTypes();boolean plain=false;for(String type:accepts){if("text/plain".equals(type)||".txt".equals(type))plain=true;}i.setType(plain?"text/plain":"application/json");i.addCategory(Intent.CATEGORY_OPENABLE);startActivityForResult(i,43);return true;}catch(Exception e){fileCallback=null;cb.onReceiveValue(null);return true;}}});view.addJavascriptInterface(new Bridge(),"Android");tts=new TextToSpeech(this,status->ready=status==TextToSpeech.SUCCESS);view.loadUrl("file:///android_asset/index.html");}
 private void callback(String fn,String... args){StringBuilder b=new StringBuilder(fn).append("(");for(int i=0;i<args.length;i++){if(i>0)b.append(",");b.append(JSONObject.quote(args[i]==null?"":args[i]));}b.append(")");runOnUiThread(()->{if(!destroyed&&view!=null)view.evaluateJavascript(b.toString(),null);});}
 private String lang(String code){return TranslateLanguage.fromLanguageTag(code);}
 private Translator translator(String from,String to){String a=lang(from),b=lang(to);if(a==null||b==null)throw new IllegalArgumentException("لغة غير مدعومة من محرك الترجمة");return Translation.getClient(new TranslatorOptions.Builder().setSourceLanguage(a).setTargetLanguage(b).build());}
@@ -261,23 +219,6 @@ private void requestAudio(String phonemePhrase) {
     else callback(pending == null ? "audioFeedback" : "phonemeFeedback", "", "تم رفض إذن الميكروفون");
 }
 public class Bridge {
-@JavascriptInterface public void localTutorStatus() { runOnUiThread(() -> localModelStatus("")); }
-@JavascriptInterface public void importTutorModel() { runOnUiThread(MainActivity.this::selectLocalModel); }
-@JavascriptInterface public void askTutorOffline(String language, String prompt) {
-    runOnUiThread(() -> {
-        if (!localTutorBusy.compareAndSet(false, true)) {
-            callback("offlineTutorFeedback", "", "في عملية محلية شغّالة بالفعل."); return;
-        }
-        localTutorWorker.execute(() -> {
-            String result = "", error = "";
-            try { result = localTutor.generate(language, prompt); }
-            catch (java.io.IOException e) { error = e.getMessage(); }
-            finally { localTutorBusy.set(false); }
-            callback("offlineTutorFeedback", result, error);
-        });
-    });
-}
-
 @JavascriptInterface public void translateText(String from,String to,String text){runOnUiThread(()->{try{if(text.length()>12000)throw new IllegalArgumentException("النص طويل جدًا");if(from.equals(to)){callback("translationFeedback",text,"");return;}Translator t=translator(from,to);t.downloadModelIfNeeded(new DownloadConditions.Builder().build()).addOnSuccessListener(x->t.translate(text).addOnSuccessListener(y->{t.close();callback("translationFeedback",y,"");}).addOnFailureListener(e->{t.close();callback("translationFeedback","","تعذرت الترجمة: "+e.getMessage());})).addOnFailureListener(e->{t.close();callback("translationFeedback","","تعذر تنزيل النموذج: "+e.getMessage());});}catch(Exception e){callback("translationFeedback","",e.getMessage());}});}
 @JavascriptInterface public void makePack(String code,String json){runOnUiThread(()->{try{JSONArray a=new JSONArray(json);if(a.length()!=48)throw new IllegalArgumentException("عدد العبارات غير صالح");Translator t=translator("en",code);t.downloadModelIfNeeded(new DownloadConditions.Builder().build()).addOnSuccessListener(x->translatedPack(t,a,new JSONArray(),0,code)).addOnFailureListener(e->{t.close();callback("packFeedback",code,"","تعذر تنزيل النموذج: "+e.getMessage());});}catch(Exception e){callback("packFeedback",code,"",e.getMessage());}});}
 @JavascriptInterface public void camera(){runOnUiThread(()->{try{startActivityForResult(new Intent(MediaStore.ACTION_IMAGE_CAPTURE),45);}catch(android.content.ActivityNotFoundException e){openImageDocument();}catch(RuntimeException e){callback("cameraFeedback","","تعذر فتح الكاميرا");}});}
@@ -304,6 +245,6 @@ public class Bridge {
 @JavascriptInterface public void recognize(String locale,int id){runOnUiThread(()->{phraseId=id;phraseLocale=locale;try{Intent i=new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL,RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);i.putExtra(RecognizerIntent.EXTRA_LANGUAGE,locale);i.putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE,true);startActivityForResult(i,41);}catch(Exception e){Toast.makeText(MainActivity.this,"خدمة التعرف الصوتي غير متاحة",Toast.LENGTH_LONG).show();}});}
 @JavascriptInterface public void exportData(String json){runOnUiThread(()->{pendingExport=json;Intent i=new Intent(Intent.ACTION_CREATE_DOCUMENT);i.setType("application/json");i.addCategory(Intent.CATEGORY_OPENABLE);i.putExtra(Intent.EXTRA_TITLE,"linguax-backup.json");try{startActivityForResult(i,42);}catch(Exception e){pendingExport=null;Toast.makeText(MainActivity.this,"تعذر فتح مدير الملفات",Toast.LENGTH_LONG).show();}});}
 }
-@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==LOCAL_MODEL_REQUEST){onLocalModelSelected(result,data);return;}if(request==45||request==47){if(result==RESULT_OK)analyzeImageResult(data);else callback("cameraFeedback","","اتلغى التقاط أو اختيار الصورة");return;}if(request==43){if(fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new android.net.Uri[]{data.getData()}:null);fileCallback=null;}return;}if(request==41&&result==RESULT_OK&&data!=null){ArrayList<String> a=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(a!=null&&!a.isEmpty()){float[] scores=data.getFloatArrayExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES);float conf=scores!=null&&scores.length>0&&Float.isFinite(scores[0])?scores[0]:-1;view.evaluateJavascript("speechFeedback("+JSONObject.quote(a.get(0))+","+phraseId+","+conf+","+JSONObject.quote(phraseLocale)+")",null);}}if(request==42){if(result==RESULT_OK&&data!=null&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new Exception();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"تم حفظ النسخة",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"تعذر حفظ النسخة",Toast.LENGTH_LONG).show();}}pendingExport=null;}}
-@Override protected void onDestroy(){destroyed=true;worker.shutdownNow();sensorWorker.shutdownNow();localTutorWorker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}if(view!=null){view.removeJavascriptInterface("Android");view.destroy();}super.onDestroy();}
+@Override protected void onActivityResult(int request,int result,Intent data){super.onActivityResult(request,result,data);if(request==45||request==47){if(result==RESULT_OK)analyzeImageResult(data);else callback("cameraFeedback","","اتلغى التقاط أو اختيار الصورة");return;}if(request==43){if(fileCallback!=null){fileCallback.onReceiveValue(result==RESULT_OK&&data!=null&&data.getData()!=null?new android.net.Uri[]{data.getData()}:null);fileCallback=null;}return;}if(request==41&&result==RESULT_OK&&data!=null){ArrayList<String> a=data.getStringArrayListExtra(RecognizerIntent.EXTRA_RESULTS);if(a!=null&&!a.isEmpty()){float[] scores=data.getFloatArrayExtra(RecognizerIntent.EXTRA_CONFIDENCE_SCORES);float conf=scores!=null&&scores.length>0&&Float.isFinite(scores[0])?scores[0]:-1;view.evaluateJavascript("speechFeedback("+JSONObject.quote(a.get(0))+","+phraseId+","+conf+","+JSONObject.quote(phraseLocale)+")",null);}}if(request==42){if(result==RESULT_OK&&data!=null&&pendingExport!=null){try(OutputStream out=getContentResolver().openOutputStream(data.getData())){if(out==null)throw new Exception();out.write(pendingExport.getBytes(StandardCharsets.UTF_8));Toast.makeText(this,"تم حفظ النسخة",Toast.LENGTH_SHORT).show();}catch(Exception e){Toast.makeText(this,"تعذر حفظ النسخة",Toast.LENGTH_LONG).show();}}pendingExport=null;}}
+@Override protected void onDestroy(){destroyed=true;worker.shutdownNow();sensorWorker.shutdownNow();if(tts!=null){tts.stop();tts.shutdown();}if(view!=null){view.removeJavascriptInterface("Android");view.destroy();}super.onDestroy();}
 }
