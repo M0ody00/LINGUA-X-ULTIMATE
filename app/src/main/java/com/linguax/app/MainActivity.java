@@ -52,6 +52,7 @@ private void selectLocalModel() {
         Intent picker = new Intent(Intent.ACTION_OPEN_DOCUMENT);
         picker.addCategory(Intent.CATEGORY_OPENABLE);
         picker.setType("*/*");
+        picker.putExtra(Intent.EXTRA_LOCAL_ONLY, true);
         picker.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
         startActivityForResult(picker, LOCAL_MODEL_REQUEST);
     } catch (RuntimeException error) {
