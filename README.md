@@ -9,3 +9,9 @@ Added a structured 72-topic outline for each catalog language, plus on-demand ge
 Added 36 German mini lessons across all six CEFR labels, with interactive exercises and local completion tracking for both English and German. Fixed Android file picker for plain-text course imports. These are supplemental mini lessons, not complete proficiency curricula.
 
 Target API raised to 35 with Android 15 inset handling, explicit cloud/device-transfer backup exclusions, local-page Content Security Policy and WebView popup/mixed-content restrictions. JavaScript is intentionally required for the offline lesson interface; its security-related lint advisory must be reviewed rather than globally suppressed. Android 15 physical-device layout remains unverified.
+
+## Ultimate integration candidate (not a final release)
+- 108 authored offline mini-lessons across English, German, French and Spanish. French and Spanish each add 18 original Arabic-explained lessons, three at each A1–C2 label. The 121-language catalog and 72-topic outlines are not complete curricula.
+- The offline practice tutor uses saved phrase progress, not a generative model. The optional generative tutor still requires a configured HTTPS provider. Lesson replies and imports retain their original unit even if the learner navigates before completion.
+- Camera and document-picker images use on-device category inference. Audio analysis reports signal quality, clipping, pauses and approximate pitch; transcription and acoustic readings are not phoneme scores.
+- To verify: run `node test-core.cjs`, `node test-curriculum.cjs`, the JVM audio analyzer regression, and Android assemble/lint. Hardware behavior still requires device validation.
