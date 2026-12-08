@@ -7,7 +7,7 @@ const ctx=vm.createContext({console,document:{getElementById:get,body:{classList
 const evaluate=s=>vm.runInContext(s,ctx);
 evaluate(source);
 assert.equal(evaluate('Object.keys(builtInCurricula).sort().join(",")'),'de,en,es,fr,it,pt');
-assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),144);
+assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),156);
 for(const lang of ['fr','es','it','pt']){
   assert.equal(evaluate('builtInCurricula.'+lang+'.lessons.length'),18);
   for(const level of ['A1','A2','B1','B2','C1','C2']){
@@ -15,7 +15,7 @@ for(const lang of ['fr','es','it','pt']){
     assert.equal(evaluate('courseRows().length'),3);
     assert.equal(evaluate('new Set(courseRows().map(row=>row[1])).size'),3);
     assert(evaluate('courseRows().every(row=>row.length===8&&row.slice(1).every(v=>typeof v==="string"&&v.trim().length>0)&&new Set(row.slice(5)).size===3)'));
-    assert(get('app').innerHTML.includes('144'));
+    assert(get('app').innerHTML.includes('156'));
     assert(get('app').innerHTML.includes(evaluate('courseRows()[0][1]')));
     evaluate('answerCourse(1)'); assert.equal(evaluate('courseCompleted()'),0);
     evaluate('answerCourse(0)'); assert.equal(evaluate('courseCompleted()'),1);
@@ -31,3 +31,19 @@ assert(get('app').innerHTML.includes('البرازيلية'));
 assert(get('app').innerHTML.includes('المدمجة الفعلية فقط'));
 assert(get('app').innerHTML.includes('ليست مناهج كاملة'));
 console.log('PASS: French, Spanish, Italian, and Brazilian Portuguese originals open offline in the academy at every CEFR level; content schema, correct answers, and isolated progress pass. This mock DOM test does not validate Android or CEFR accreditation.');
+
+assert.equal(evaluate('builtInCurricula.en.lessons.length'),48);
+for (const level of ['A1','A2','B1','B2','C1','C2']){
+  evaluate('courseLang="en";currLevel='+JSON.stringify(level)+';lessonN=0;go("course")');
+  assert.equal(evaluate('courseRows().length'),level==='A1'||level==='A2'?12:6);
+  assert(evaluate('courseRows().slice(0,6).every((lesson,i)=>lesson===englishCourse.filter(l=>l[0]===currLevel)[i])'));
+  assert(evaluate('new Set(courseRows().map(r=>r[1])).size===courseRows().length'));
+  assert(evaluate('courseRows().every(r=>r.slice(1,8).every(x=>typeof x==="string"&&x.trim().length>0)&&new Set(r.slice(5,8)).size===3)'));
+}
+evaluate('currLevel="A1";lessonN=6;render()');
+assert(get('app').innerHTML.includes('<summary>اقرأ النص'));
+assert(get('app').innerHTML.includes('Two coffees and one orange juice'));
+evaluate('answerCourse(0)');
+assert.equal(JSON.parse(local.get('linguax.course.progress.v1'))['en:A1:6'],true);
+assert.equal(evaluate('courseCompleted()'),1);
+console.log('PASS: English A1/A2 each have 12 units and retain all existing index-based progress keys; new audio-first task includes a hidden transcript fallback.');
