@@ -54,7 +54,7 @@ except (ET.ParseError, OSError):
 points = []
 for node in root.iter("node"):
     labels = [re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", node.get(k, "")).strip() for k in ("text", "content-desc")]
-    if not any(target == label if match == "exact" else target in label for label in labels):
+    if not any((target == label if match == "exact" else target.casefold() == label.casefold() if match == "exact-ci" else target in label) for label in labels):
         continue
     bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
     if len(bounds) == 4:
@@ -76,7 +76,7 @@ find_ui() {
   local goal=$1 mode=$2 action=$3 attempt xy x y
   for attempt in {1..10}; do
     if capture && xy=$(locate "$goal" "$mode" "$action"); then
-      if [[ "$action" == tap ]]; then
+      if [[ "$action" == tap || "$action" == tap-any ]]; then
         read -r x y <<< "$xy"
         "${adb[@]}" shell input tap "$x" "$y"
         sleep 1
@@ -122,3 +122,62 @@ find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
 cp "$out/window.xml" "$out/progress-after-restart.xml"
 "${adb[@]}" shell getprop ro.build.version.sdk > "$out/android-api.txt"
 echo 'PASS: completed a real lesson with Wi-Fi and mobile data off; progress survived force-stop and relaunch.'
+
+# Exercise Android's real document picker only when explicitly selected in CI.
+if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
+  picker() {
+    for _ in {1..12}; do
+      if capture && grep -Eq 'package="com\.(google\.)?android\.documentsui"' "$out/window.xml"; then
+        return 0
+      fi
+      sleep 1
+    done
+    echo 'Android system document picker did not open.' >&2
+    return 1
+  }
+  start_app() {
+    "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/backup-start.txt"
+    grep -q 'Status: ok' "$out/backup-start.txt"
+  }
+
+  find_ui 'الإعدادات' exact tap
+  find_ui 'داكن' exact tap
+  find_ui 'فاتح' exact tap
+  find_ui 'فاتح' exact check
+  find_ui 'تصدير نسخة احتياطية' exact tap
+  picker
+  find_ui 'Show roots' exact-ci tap-any
+  find_ui 'Downloads' exact-ci tap-any
+  find_ui 'Save' exact-ci tap-any
+  found=0
+  for _ in {1..20}; do
+    if "${adb[@]}" exec-out cat /sdcard/Download/linguax-backup.json > "$out/backup-fixture.json" 2>/dev/null &&
+       python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert (p["format"], p["version"], p["state"]["theme"], p["courseProgress"]["en:A1:0"]) == ("linguax-backup", 2, "light", True)' "$out/backup-fixture.json"; then
+      found=1
+      break
+    fi
+    sleep 1
+  done
+  [[ $found == 1 ]]
+
+  # Only clear the disposable emulator's synthetic test app state.
+  "${adb[@]}" shell pm clear com.linguax.app | tee "$out/backup-clear.txt"
+  grep -q '^Success' "$out/backup-clear.txt"
+  start_app
+  find_ui 'افتح درس الأوفلاين' exact tap
+  find_ui '0 / 12 دروس أجبت عنها بشكل صحيح' contains check
+  cp "$out/window.xml" "$out/backup-clean.xml"
+  find_ui 'الإعدادات' exact tap
+  find_ui 'استعادة نسخة احتياطية' exact tap
+  picker
+  find_ui 'Show roots' exact-ci tap-any
+  find_ui 'Downloads' exact-ci tap-any
+  find_ui 'linguax-backup.json' exact-ci tap-any
+  find_ui 'افتح درس الأوفلاين' exact tap
+  find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
+  cp "$out/window.xml" "$out/backup-restored-progress.xml"
+  find_ui 'الإعدادات' exact tap
+  find_ui 'فاتح' exact check
+  cp "$out/window.xml" "$out/backup-restored-settings.xml"
+  echo 'PASS: system picker exported fixture; clean app data was confirmed; importing the file restored lesson progress and theme.'
+fi

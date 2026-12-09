@@ -125,6 +125,8 @@ jobs:
           test -s "$ANDROID_AVD_HOME/lingua-smoke.avd/config.ini"
           "$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx lingua-smoke
       - name: Launch and read offline academy
+        env:
+          CHECK_ANDROID_BACKUP: ${{ matrix.api == 36 && matrix.profile == 'phoneme' && '1' || '0' }}
         run: |
           export PATH="$ANDROID_HOME/platform-tools:$PATH"
           unset ANDROID_SDK_HOME
