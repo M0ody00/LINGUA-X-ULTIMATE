@@ -4,3 +4,13 @@ android { namespace 'com.linguax.app'; compileSdk 36; defaultConfig { applicatio
 dependencies { implementation 'androidx.activity:activity:1.10.1'; implementation 'com.google.mlkit:translate:17.0.3'; implementation 'com.google.mlkit:image-labeling:17.0.9' }
 
 apply from: 'phonemes.gradle'
+
+// Opt-in until Android runtime and update checks pass for the optimized candidate.
+if (providers.gradleProperty('optimizeSize').orNull == 'true') {
+    final File defaultRules = android.getDefaultProguardFile('proguard-android-optimize.txt')
+    android.buildTypes.release {
+        minifyEnabled true
+        shrinkResources true
+        proguardFiles defaultRules, file('proguard-size.pro')
+    }
+}

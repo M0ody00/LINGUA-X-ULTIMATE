@@ -13,3 +13,8 @@ Do not overwrite the last public preview, label an internal candidate "Ultimate"
 
 To check evidence: `node scripts/ultimate-gate.cjs verified-release-evidence.json <full-commit-sha>`.
 Do not create a passing evidence file until the cited artifacts exist. Store only public-safe references in the repository, never learner audio or private handset data.
+
+### Optional APK size optimization
+Use `./gradlew :app:assembleRelease -PoptimizeSize=true` (or the installed `gradle` if the wrapper is not present) only as an internal candidate until its exact release commit passes the full gates above. The default build and existing publications are unchanged. Use `scripts/apk-size-report.py BASELINE.apk OPTIMIZED.apk` to check the same feature profile: all non-generated bundled assets and native binaries must have identical SHA-256 digests. The two compiler-generated ART profiles may change with the rebuilt bytecode, but both must remain present if originally present.
+
+[Size and offline runtime job](https://github.com/M0ody00/LINGUA-X-ULTIMATE/actions/runs/48177473746): unsigned regular release was 116,867,291 → 109,497,133 bytes; optional native-phoneme release was 123,848,005 → 116,477,847 bytes. Both saved 7,370,158 bytes. Internally signed candidates completed an offline lesson and retained progress after relaunch on Android 10/11/16 emulators; this is not proof of physical camera, microphone, pronunciation scoring, Android document-picker backup restore, signing continuity, or on-device installed size.
