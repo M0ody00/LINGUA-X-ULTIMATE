@@ -140,7 +140,9 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
     grep -q 'Status: ok' "$out/backup-start.txt"
   }
 
-  find_ui 'الإعدادات' exact tap
+  # The academy can be scrolled past the header; the bottom nav stays visible.
+  echo 'Backup phase: set a preference and export through the Android picker.'
+  find_ui '⚙ الإعدادات' exact tap-any
   find_ui 'داكن' exact tap
   find_ui 'فاتح' exact tap
   find_ui 'فاتح' exact check
@@ -160,6 +162,7 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   done
   [[ $found == 1 ]]
 
+  echo 'Backup phase: clear test app storage and verify no prior progress.'
   # Only clear the disposable emulator's synthetic test app state.
   "${adb[@]}" shell pm clear com.linguax.app | tee "$out/backup-clear.txt"
   grep -q '^Success' "$out/backup-clear.txt"
@@ -167,7 +170,8 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui 'افتح درس الأوفلاين' exact tap
   find_ui '0 / 12 دروس أجبت عنها بشكل صحيح' contains check
   cp "$out/window.xml" "$out/backup-clean.xml"
-  find_ui 'الإعدادات' exact tap
+  echo 'Backup phase: restore through the Android picker and check restored data.'
+  find_ui '⚙ الإعدادات' exact tap-any
   find_ui 'استعادة نسخة احتياطية' exact tap
   picker
   find_ui 'Show roots' exact-ci tap-any
@@ -176,7 +180,7 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui 'افتح درس الأوفلاين' exact tap
   find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
   cp "$out/window.xml" "$out/backup-restored-progress.xml"
-  find_ui 'الإعدادات' exact tap
+  find_ui '⚙ الإعدادات' exact tap-any
   find_ui 'فاتح' exact check
   cp "$out/window.xml" "$out/backup-restored-settings.xml"
   echo 'PASS: system picker exported fixture; clean app data was confirmed; importing the file restored lesson progress and theme.'
