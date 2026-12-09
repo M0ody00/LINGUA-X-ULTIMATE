@@ -425,6 +425,48 @@ function startEnglishHospitality(){
   const next=rows.findIndex((_,i)=>i>=first&&courseHistory['en:B1:'+i]!==true);
   courseLang='en';currLevel='B1';lessonN=next<0?first:next;courseAnswer='';go('course');
 }
+const englishPlacement=[
+ ['اختَر الرد المناسب للتعارف.','Hi, I’m Lina. What’s your name?',['I’m Omar. Nice to meet you.','It opens at eight.','I’d like some water.'],0,'السؤال بيطلب اسمك، فـ I’m Omar بتعرّف بنفسك.'],
+ ['اقرأ اللافتة وحدد وقت الفتح.','Breakfast: 7:30–10:00.',['At ten.','At seven thirty.','At half past ten.'],1,'٧:٣٠ هو الوقت الأول المكتوب في اللافتة؛ ١٠:٠٠ وقت الانتهاء.'],
+ ['اختَر الرد اللي يؤكّد الميعاد الجديد.','Could we move the meeting from Tuesday to Thursday?',['Yes, Tuesday still works.','Sorry, I can’t meet on Thursday.','Yes, Thursday works for me.'],2,'from Tuesday هو الموعد القديم، وto Thursday هو الجديد.'],
+ ['اقرأ الملاحظة وحدد المطلوب.','The order arrived without napkins. Please bring some before lunch.',['Bring napkins before lunch.','Cancel lunch.','Bring the order after lunch.'],0,'without napkins معناها إن المناديل كانت ناقصة. before lunch معناها قبل الغدا.'],
+ ['اختَر التصرف المطلوب حسب الشرط.','We can open the terrace as long as the wind stays light. If it gets stronger, move guests inside.',['Keep everyone outside if the wind increases.','Move guests inside if the wind increases.','Close the terrace even if the wind stays light.'],1,'as long as بتحدد شرط فتح التراس؛ لو الرياح زادت، المطلوب نقل الضيوف للداخل.'],
+ ['اختَر تلخيصًا يحافظ على السبب والقرار.','Although we received the new menu, two dishes aren’t available yet, so we’ll use the old one tonight.',['We’ll use the new menu tonight because every dish is available.','The old menu is cancelled because the new one didn’t arrive.','The new menu arrived, but we’re using the old one tonight because two dishes aren’t ready.'],2,'Although بتوضح إن وصول القائمة الجديدة ما غيّرش القرار: هنستخدم القديمة لأن طبقين مش متاحين.']
+];
+let placementAnswers=[];
+function beginEnglishPlacement(){
+  if(guideLanguage()!=='en')return;
+  placementAnswers=[];go('placement');
+}
+function placementSuggestion(answers=placementAnswers){
+  if(answers.length!==englishPlacement.length)return '';
+  const right=i=>answers[i]===englishPlacement[i][3];
+  if(!right(0)||!right(1))return 'A1';
+  if(right(2)&&right(3)&&right(4)&&right(5))return 'B1';
+  return right(2)||right(3)?'A2':'A1';
+}
+function answerPlacement(step,index){
+  if(page!=='placement'||step!==placementAnswers.length||!englishPlacement[step]||!Number.isInteger(index)||!englishPlacement[step][2][index])return;
+  placementAnswers.push(index);render();window.scrollTo(0,0);
+}
+function acceptEnglishPlacement(){
+  const level=placementSuggestion();
+  if(page!=='placement'||!level||guideLanguage()!=='en')return;
+  st.guideLevel=level;save();startGuided();
+}
+function placementPage(){
+  const n=placementAnswers.length, row=englishPlacement[n];
+  const intro=head('نقطة البداية في الإنجليزي','اختياري · أوفلاين · قراءة وفهم فقط، مش شهادة مستوى');
+  if(!row){
+    const suggestion=placementSuggestion();
+    const feedback=englishPlacement.map((q,i)=>'<article><h3>سؤال '+(i+1)+' · '+(placementAnswers[i]===q[3]?'صح':'راجع')+'</h3><p dir="ltr" lang="en">'+esc(q[2][q[3]])+'</p><p>'+esc(q[4])+'</p></article>').join('');
+    return intro+'<div class="card" role="status"><h2>اقتراح التدريب: '+suggestion+'</h2><p>اقتراح من ٦ مواقف قصيرة. الاختبار ما بيقيسش النطق أو الكتابة، ومش بيغيّر مستواك إلا لو اخترت تبدأ منه.</p>'+
+      btn('ابدأ من '+suggestion,'acceptEnglishPlacement()',true)+btn('ارجع من غير تغيير',"go('home')")+'</div><details class="card"><summary>راجع الإجابات وشرحها</summary>'+feedback+'</details>';
+  }
+  return intro+'<div class="card"><p aria-live="polite">'+(n+1)+' / '+englishPlacement.length+'</p><h2>'+esc(row[0])+'</h2><p dir="ltr" lang="en">'+esc(row[1])+'</p>'+
+    row[2].map((x,i)=>'<button type="button" class="full" dir="ltr" lang="en" onclick="answerPlacement('+n+','+i+')">'+esc(x)+'</button>').join('')+
+    btn('كمّل من غير الاختبار',"go('home')")+'</div>';
+}
 function guideCard(){
   const g=guidePosition(),row=g.rows[g.index];
   const labels={المطبخ:'مواقف المطبخ',العمل:'مواقف العمل',السفر:'مواقف السفر'};
@@ -437,6 +479,7 @@ function guideCard(){
     '<label for="guide-goal">هدفك</label><select id="guide-goal" onchange="guideSet(\'goal\',this.value)">'+options(guideGoals.map(x=>[x,x]),st.goal)+'</select>'+
     '<label for="guide-level">من أين تبدأ؟</label><select id="guide-level" onchange="guideSet(\'level\',this.value)">'+options(courseLevelList.map(x=>[x,x]),g.level)+'</select>'+
     '<p class="small">لو لسه بتبدأ اختَر A1. اختيار المستوى هنا توجيه للتدريب، مش اختبار أو شهادة.</p></details>'+
+    (g.lang==='en'?btn('اختبار بداية الإنجليزي (اختياري)','beginEnglishPlacement()'):'')+
     btn('راجع العبارات المستحقة','startGuideReview()')+
     (g.lang==='en'&&['العمل','المطبخ'].includes(st.goal)?btn('تدرّب على وردية مطعم · B1','startEnglishHospitality()'):'')+
     (labels[st.goal]?btn(labels[st.goal],st.goal==='المطبخ'?'openCat(5)':st.goal==='السفر'?'openCat(3)':'openCat(4)'):'')+
@@ -450,7 +493,7 @@ function startGuideReview(){
   if(cards.length)startQuiz(cards,'choice');
   else{go('tutor')}
 }
-const previousRender=render;render=function(){if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML;if(page==='home')$('app').innerHTML=guideCard()+$('app').innerHTML};
+const previousRender=render;render=function(){if(page==='placement'){apply();nav();$('app').innerHTML=placementPage();return}if(page==='plan'){apply();nav();$('app').innerHTML=coursePlanPage();return}previousRender();if(page==='home'||page==='course')$('app').innerHTML= '<div class="card"><h2>مسار تعلم حسب اللغة والمستوى</h2><p class="small">اختر وحدة من 72 موضوعًا واحفظ درسك المخصص بعد إنشائه.</p>'+btn('افتح الخطة التعليمية',"go(\'plan\')",true)+'</div>'+$('app').innerHTML;if(page==='home')$('app').innerHTML=guideCard()+$('app').innerHTML};
 render();
 
 </script></body></html>
