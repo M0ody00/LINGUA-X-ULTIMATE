@@ -79,19 +79,27 @@ jobs:
           name: LINGUA-X-extended-preview
           path: dist/
   smoke:
-    needs: apk
+    needs: [apk, phoneme-native]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
-        api: [29, 30, 36]
+        include:
+          - {api: 29, artifact: LINGUA-X-extended-preview, profile: standard}
+          - {api: 30, artifact: LINGUA-X-extended-preview, profile: standard}
+          - {api: 36, artifact: LINGUA-X-extended-preview, profile: standard}
+          - {api: 30, artifact: LINGUA-X-phoneme-candidate, profile: phoneme}
+          - {api: 36, artifact: LINGUA-X-phoneme-candidate, profile: phoneme}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/download-artifact@v7
         with:
-          name: LINGUA-X-extended-preview
+          name: ${{ matrix.artifact }}
           path: candidate
+      - name: Verify exact build artifact selected for smoke
+        working-directory: candidate
+        run: sha256sum -c SHA256SUMS.txt
       - name: Prepare emulator
         env:
           API: ${{ matrix.api }}
@@ -150,7 +158,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: android-${{ matrix.api }}-smoke
+          name: android-${{ matrix.api }}-${{ matrix.profile }}-smoke
           path: |
             smoke-evidence/
             emulator.log
@@ -183,3 +191,16 @@ jobs:
           grep -q '^lib/arm64-v8a/liblinguax_phonemes.so$' apk-files.txt
           grep -q '^assets/phoneme/' apk-files.txt
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify "$apk"
+
+          grep -q '^lib/x86_64/liblinguax_phonemes.so$' apk-files.txt
+          if grep -Ei 'gemma|/lib(llm_inference|mediapipe_llm)[^/]*\.so$' apk-files.txt; then
+            echo 'Unexpected on-device generative tutor files in phoneme candidate.'
+            exit 1
+          fi
+          mkdir -p native-candidate
+          cp "$apk" native-candidate/LINGUA-X-extended-preview.apk
+          (cd native-candidate && sha256sum LINGUA-X-extended-preview.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v6
+        with:
+          name: LINGUA-X-phoneme-candidate
+          path: native-candidate/
