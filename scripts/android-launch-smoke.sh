@@ -52,9 +52,18 @@ try:
 except (ET.ParseError, OSError):
     sys.exit(1)
 points = []
+parents = {child: parent for parent in root.iter() for child in parent}
+def in_picker_roots(node):
+    while node in parents:
+        node = parents[node]
+        if node.get('resource-id', '').endswith(':id/roots_list'):
+            return True
+    return False
 for node in root.iter("node"):
     labels = [re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", node.get(k, "")).strip() for k in ("text", "content-desc")]
-    if not any((target == label if match == "exact" else target.casefold() == label.casefold() if match == "exact-ci" else target in label) for label in labels):
+    if match == "picker-root" and not (node.get("resource-id") == "android:id/title" and in_picker_roots(node)):
+        continue
+    if not any((target == label if match == "exact" else target.casefold() == label.casefold() if match in ("exact-ci", "picker-root") else target in label) for label in labels):
         continue
     bounds = list(map(int, re.findall(r"\d+", node.get("bounds", ""))))
     if len(bounds) == 4:
@@ -135,6 +144,17 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
     echo 'Android system document picker did not open.' >&2
     return 1
   }
+  select_downloads() {
+    find_ui 'Downloads' picker-root tap-any
+    for _ in {1..10}; do
+      if capture && ! locate 'Downloads' picker-root check >/dev/null; then
+        return 0
+      fi
+      sleep 1
+    done
+    echo 'Downloads selection did not close the system picker navigation drawer.' >&2
+    return 1
+  }
   start_app() {
     "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/backup-start.txt"
     grep -q 'Status: ok' "$out/backup-start.txt"
@@ -149,18 +169,23 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui 'تصدير نسخة احتياطية' exact tap
   picker
   find_ui 'Show roots' exact-ci tap-any
-  find_ui 'Downloads' exact-ci tap-any
+  select_downloads
   find_ui 'Save' exact-ci tap-any
   found=0
   for _ in {1..20}; do
-    if "${adb[@]}" exec-out cat /sdcard/Download/linguax-backup.json > "$out/backup-fixture.json" 2>/dev/null &&
+    if "${adb[@]}" shell -T cat /sdcard/Download/linguax-backup.json > "$out/backup-fixture.json" 2>"$out/backup-read-error.txt" &&
+       [[ -s "$out/backup-fixture.json" ]] &&
        python3 -c 'import json,sys; p=json.load(open(sys.argv[1])); assert (p["format"], p["version"], p["state"]["theme"], p["courseProgress"]["en:A1:0"]) == ("linguax-backup", 2, "light", True)' "$out/backup-fixture.json"; then
       found=1
       break
     fi
     sleep 1
   done
-  [[ $found == 1 ]]
+  if [[ $found != 1 ]]; then
+    cat "$out/backup-read-error.txt" >&2
+    echo "The Android picker did not produce the expected backup in Downloads." >&2
+    false
+  fi
 
   echo 'Backup phase: clear test app storage and verify no prior progress.'
   # Only clear the disposable emulator's synthetic test app state.
@@ -175,7 +200,7 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui 'استعادة نسخة احتياطية' exact tap
   picker
   find_ui 'Show roots' exact-ci tap-any
-  find_ui 'Downloads' exact-ci tap-any
+  select_downloads
   find_ui 'linguax-backup.json' exact-ci tap-any
   find_ui 'افتح درس الأوفلاين' exact tap
   find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
