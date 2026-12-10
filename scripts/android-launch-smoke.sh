@@ -156,8 +156,34 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
     return 1
   }
   start_app() {
-    "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/backup-start.txt"
-    grep -q 'Status: ok' "$out/backup-start.txt"
+    local attempt poll reason
+    for attempt in 1 2; do
+      timeout 30 "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/backup-start-$attempt.txt"
+      grep -q 'Status: ok' "$out/backup-start-$attempt.txt" || return 1
+      for poll in {1..6}; do
+        if capture && grep -q 'package="com.linguax.app"' "$out/window.xml"; then
+          return 0
+        fi
+        sleep 1
+      done
+      "${adb[@]}" shell dumpsys activity exit-info com.linguax.app > "$out/backup-exit-info-$attempt.txt" || true
+      "${adb[@]}" logcat -d -b crash > "$out/backup-crash-$attempt.txt" || true
+      reason=$(grep -Ei 'reason=.*(CRASH|ANR|INITIALIZATION_FAILURE)|Process: com\.linguax\.app' "$out/backup-exit-info-$attempt.txt" "$out/backup-crash-$attempt.txt" || true)
+      if [[ -n "$reason" ]]; then
+        echo "$reason" >&2
+        echo 'Android reported an app crash, startup failure, or ANR; not retrying.' >&2
+        return 1
+      fi
+      # A late package-manager transition can leave the launcher visible after
+      # clearing disposable app data even though am start printed Status: ok.
+      if (( attempt == 1 )) && grep -Eq 'package="com\.(google\.)?android\.[^"]*launcher[^"]*"' "$out/window.xml"; then
+        echo 'Launcher stayed in foreground after app reset; requesting launch once more.'
+      else
+        break
+      fi
+    done
+    echo 'The app never reached the foreground after clearing test data.' >&2
+    return 1
   }
 
   # The academy can be scrolled past the header; the bottom nav stays visible.
