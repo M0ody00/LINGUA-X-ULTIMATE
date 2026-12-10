@@ -7,7 +7,7 @@ const ctx=vm.createContext({console,document:{getElementById:get,body:{classList
 const evaluate=s=>vm.runInContext(s,ctx);
 evaluate(source);
 assert.equal(evaluate('Object.keys(builtInCurricula).sort().join(",")'),'de,en,es,fr,it,pt');
-assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),180);
+assert.equal(evaluate('Object.values(builtInCurricula).reduce((n,c)=>n+c.lessons.length,0)'),186);
 for(const lang of ['fr','es','it','pt']){
   const extended=lang==='fr'||lang==='es';
   assert.equal(evaluate('builtInCurricula.'+lang+'.lessons.length'),extended?24:18);
@@ -17,7 +17,7 @@ for(const lang of ['fr','es','it','pt']){
     assert.equal(evaluate('courseRows().length'),count);
     assert.equal(evaluate('new Set(courseRows().map(row=>row[1])).size'),count);
     assert(evaluate('courseRows().every(row=>(row.length===8||(row.length===9&&row[8]==="listening"))&&row.slice(1).every(v=>typeof v==="string"&&v.trim().length>0)&&new Set(row.slice(5,8)).size===3)'));
-    assert(get('app').innerHTML.includes('180'));
+    assert(get('app').innerHTML.includes('186'));
     assert(get('app').innerHTML.includes(evaluate('courseRows()[0][1]')));
     evaluate('answerCourse(1)'); assert.equal(evaluate('courseCompleted()'),0);
     evaluate('answerCourse(0)'); assert.equal(evaluate('courseCompleted()'),1);
@@ -34,10 +34,10 @@ assert(get('app').innerHTML.includes('المدمجة الفعلية فقط'));
 assert(get('app').innerHTML.includes('ليست مناهج كاملة'));
 console.log('PASS: French, Spanish, Italian, and Brazilian Portuguese originals open offline in the academy at every CEFR level; content schema, correct answers, and isolated progress pass. This mock DOM test does not validate Android or CEFR accreditation.');
 
-assert.equal(evaluate('builtInCurricula.en.lessons.length'),60);
+assert.equal(evaluate('builtInCurricula.en.lessons.length'),66);
 for (const level of ['A1','A2','B1','B2','C1','C2']){
   evaluate('courseLang="en";currLevel='+JSON.stringify(level)+';lessonN=0;go("course")');
-  assert.equal(evaluate('courseRows().length'),['A1','A2','B1','B2'].includes(level)?12:6);
+  assert.equal(evaluate('courseRows().length'),level==='C2'?6:12);
   assert(evaluate('courseRows().slice(0,6).every((lesson,i)=>lesson===englishCourse.filter(l=>l[0]===currLevel)[i])'));
   assert(evaluate('new Set(courseRows().map(r=>r[1])).size===courseRows().length'));
   assert(evaluate('courseRows().every(r=>r.slice(1,8).every(x=>typeof x==="string"&&x.trim().length>0)&&new Set(r.slice(5,8)).size===3)'));
@@ -84,3 +84,15 @@ evaluate('lessonN=7;render()');
 assert(!get('app').innerHTML.includes('&lt;draft&gt;'));
 assert(![...local.values()].some(x=>x.includes('<draft>')));
 console.log('PASS: six B2 work exercises, optional writing self-check and no persistent drafts; existing lesson indices retained.');
+
+evaluate('courseLang="en";currLevel="C1";lessonN=6;go("course")');
+assert(get('app').innerHTML.includes('ادعاء سببي بحذر'));
+assert(get('app').innerHTML.includes('قارن ردّك بنموذج إجابة'));
+assert(evaluate('courseRows().slice(6).every(row=>row[9].length===3&&row[9].every(s=>s.length>15))'));
+for(let i=6;i<12;i++){
+ evaluate('lessonN='+i+';answerCourse(1)');
+ assert.equal(evaluate('courseCompleted()'),i-6);
+ evaluate('answerCourse(0)');
+ assert.equal(JSON.parse(local.get('linguax.course.progress.v1'))['en:C1:'+i],true);
+}
+console.log('PASS: six C1 reading and writing tasks with unchanged prior indices.');
