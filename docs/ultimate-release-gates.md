@@ -23,3 +23,11 @@ Use `./gradlew :app:assembleRelease -PoptimizeSize=true` (or the installed `grad
 [Android 16 backup smoke job](https://github.com/M0ody00/LINGUA-X-ULTIMATE/actions/runs/48418631181/job/148715225808), commit `23e09d0110c9d6124e27e2ed03483f482b6d9a25`: the exact internally signed phoneme APK passed SHA-256 verification and ran without a default network. The system picker exported actual JSON to Downloads. After clearing this disposable emulator's app data, the test verified zero completed lessons, imported that same file through the system picker, then verified the completed A1 lesson and the light theme were both restored. The Android 10/11/16 offline launch matrix also passed. The standard debug APK in this run was 118,664,936 bytes.
 
 This does not yet prove round-trip coverage for phrases, skills, or custom lessons through the Android picker, nor restore on a physical phone, signed upgrade compatibility, or recorded pronunciation accuracy. Keep the full release gate in place.
+
+### Signing continuity audit: do not overwrite the installed preview
+The public [v1.3-preview APK](https://github.com/M0ody00/LINGUA-X-ULTIMATE/releases/tag/v1.3-preview) and the exact [f1dd6df phoneme candidate](https://github.com/M0ody00/LINGUA-X-ULTIMATE/actions/runs/48523619350) both matched their downloaded SHA-256 manifests and passed Android apksig 8.13.2 verification (v2 only). They have **different** Android Debug certificate SHA-256 fingerprints:
+
+- Public preview: `5ce61e498668c153eb5b764cf411a4f35a2930073b5e7515c22b720bae86503c`
+- Internal acoustic candidate: `9caba215dc2aef10b8ac9aebf87f13fc4c811f5fdbcdef8602bd3998d4f0984a`
+
+Both source versions set `applicationId=com.linguax.app` and `versionCode=4`. This candidate cannot replace the public preview as a normal Android update; no signing lineage was present. Do not ask users to uninstall their current copy. For a normal upgrade, require the original authorized signing key and a higher version code; then verify update and progress preservation on a disposable install. If the earlier signing key is unavailable, keep the existing install intact and prove a separately agreed backup-and-migration path before offering an alternative package. No private signing material is stored here.
