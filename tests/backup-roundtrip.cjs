@@ -35,8 +35,21 @@ function install(initial=[]){
     ['courseLang="en";currLevel="A1";courseCompleted()',1],
     ['DATA.el.phrases[47]','Oefening 48'],['savedCourses["el:A1:0"]','Een oorspronkelijke les. '.repeat(8).trim()]
   ])assert.equal(restarted.exec(expression),expected,expression);
-  const legacy={lang:'en',base:'ar',records:{'en:1':{n:1,correct:1,box:1,due:0}},days:[],xp:10,theme:'dark'};
-  assert.equal(await restarted.import(JSON.stringify(legacy)),true);
+  // Synthetic fixture captured from exportData in the public v1.3-preview APK.
+  const legacy=fs.readFileSync(__dirname+'/fixtures/public-v1.3-preview-backup.json','utf8');
+  const migrated=install();
+  assert.equal(await migrated.import(legacy),true);
+  const migratedRestarted=install(migrated.local);
+  for(const [expression,expected] of [
+    ['st.lang','en'],['st.base','ar'],['st.theme','light'],['st.minutes',15],['st.font',20],['st.goal','العمل'],
+    ['st.xp',10],['st.days[0]','2026-12-10'],['rec(1).correct',1],['rec(1).due',1796990400000],
+    ['Object.keys(courseHistory).length',0],['Object.keys(skills).length',0],
+    ['Object.keys(savedCourses).length',0],['Object.keys(custom).length',0]
+  ]) assert.equal(migratedRestarted.exec(expression),expected,expression);
+  assert.equal(migrated.errors.length,1);
+  assert(migrated.errors[0].includes('ما بيحتويش على تقدّم الأكاديمية'));
+  assert.equal(clean.errors.length,0); // Modern backups do not show the legacy notice.
+  assert.equal(await restarted.import(legacy),true);
   assert.equal(restarted.exec('st.lang'),'en');
   assert.equal(restarted.exec('courseCompleted()'),1);
   assert.equal(restarted.exec('typeof savedCourses["el:A1:0"]'),'string');

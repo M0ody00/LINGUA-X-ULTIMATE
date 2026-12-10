@@ -114,7 +114,9 @@ async function importData(f){
       courseHistory=v.progress;savedCourses=v.lessons;skills=v.stats;
     }
     st=v.state;planLang=st.lang;planUnit=0;quiz=null;cardIndex=0;dialogIndex=0;courseAnswer='';
-    go('home');return true;
+    go('home');
+    if(!v.packs)notify('اترجعت إعداداتك وتقدّم العبارات من الملف القديم. النوع ده من الملفات ما بيحتويش على تقدّم الأكاديمية أو المهارات أو الدروس والحزم الشخصية. احتفظ بالنسخة القديمة لو البيانات دي مهمة ليك.');
+    return true;
   }catch(e){alert('تعذّرت الاستعادة. تحقّق من ملف النسخة الاحتياطية والمساحة المتاحة.');return false}
 }
 render();

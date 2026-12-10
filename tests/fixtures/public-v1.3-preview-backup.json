@@ -1,0 +1,22 @@
+{
+  "lang": "en",
+  "base": "ar",
+  "goal": "العمل",
+  "level": "من الصفر",
+  "minutes": 15,
+  "theme": "light",
+  "font": 20,
+  "rate": 0.85,
+  "records": {
+    "en:1": {
+      "n": 1,
+      "correct": 1,
+      "box": 1,
+      "due": 1796990400000
+    }
+  },
+  "days": [
+    "2026-12-10"
+  ],
+  "xp": 10
+}
