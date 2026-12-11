@@ -60,7 +60,7 @@ def in_picker_roots(node):
             return True
     return False
 for node in root.iter("node"):
-    labels = [re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", node.get(k, "")).strip() for k in ("text", "content-desc")]
+    labels = [re.sub(r"[\u061c\u200e\u200f\u202a-\u202e\u2066-\u2069]", "", node.get(k, "")).replace("\u2019", "\u0027").strip() for k in ("text", "content-desc")]
     if match == "picker-root" and not (node.get("resource-id") == "android:id/title" and in_picker_roots(node)):
         continue
     if not any((target == label if match == "exact" else target.casefold() == label.casefold() if match in ("exact-ci", "picker-root") else target in label) for label in labels):
