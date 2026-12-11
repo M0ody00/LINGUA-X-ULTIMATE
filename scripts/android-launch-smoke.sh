@@ -235,4 +235,27 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui 'فاتح' exact check
   cp "$out/window.xml" "$out/backup-restored-settings.xml"
   echo 'PASS: system picker exported fixture; clean app data was confirmed; importing the file restored lesson progress and theme.'
+
+  # Reuse the synthetic DocumentsUI entry created above, not a handset or a real backup.
+  echo 'Backup phase: import the real-format public-preview fixture.'
+  legacy="tests/fixtures/public-v1.3-preview-backup.json"
+  test -s "$legacy"
+  "${adb[@]}" push "$legacy" /sdcard/Download/linguax-backup.json
+  "${adb[@]}" shell -T cat /sdcard/Download/linguax-backup.json > "$out/legacy-picker-input.json"
+  cmp "$legacy" "$out/legacy-picker-input.json"
+  find_ui 'استعادة نسخة احتياطية' exact tap
+  picker
+  find_ui 'Show roots' exact-ci tap-any
+  select_downloads
+  find_ui 'linguax-backup.json' exact-ci tap-any
+  find_ui 'ما بيحتويش على تقدّم الأكاديمية' contains check
+  cp "$out/window.xml" "$out/legacy-picker-notice.xml"
+  find_ui 'OK' exact-ci tap-any
+  find_ui '15 دقيقة يوميًا' contains check
+  find_ui '1 / 48 عبارة في المراجعة' contains check
+  cp "$out/window.xml" "$out/legacy-picker-restored-phrases.xml"
+  find_ui 'افتح درس الأوفلاين' exact tap
+  find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
+  cp "$out/window.xml" "$out/legacy-picker-academy-preserved.xml"
+  echo 'PASS: system picker imported the legacy fixture, explained what it cannot restore, and preserved existing academy progress.'
 fi
