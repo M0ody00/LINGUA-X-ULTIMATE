@@ -266,7 +266,8 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   echo 'Pronunciation phase: verify the real Android microphone-denial flow.'
   # The legacy fixture independently set the current phrase language to English.
   find_ui '⌂ الرئيسية' exact tap-any
-  find_ui 'تحليل صوتي' exact tap
+  # Android WebView exposes the tile title and subtitle as one label.
+  find_ui 'تحليل صوتي قياسات إشارة' contains tap
   find_ui 'توقيت أصوات الإنجليزية' exact check
   find_ui 'سجل وحلّل الأصوات' exact tap
   find_ui "Don't allow" exact-ci check
