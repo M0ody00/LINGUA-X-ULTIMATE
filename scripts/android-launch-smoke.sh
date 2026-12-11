@@ -254,6 +254,10 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui '15 دقيقة يوميًا' contains check
   find_ui '1 / 48 عبارة في المراجعة' contains check
   cp "$out/window.xml" "$out/legacy-picker-restored-phrases.xml"
+  echo 'Legacy import confirmed: notice displayed; phrase count and daily time restored.'
+  # The phrase card is lower on Home. Reopen Home with its fixed bottom
+  # control to return to the top where the academy shortcut is visible.
+  find_ui '⌂ الرئيسية' exact tap-any
   find_ui 'افتح درس الأوفلاين' exact tap
   find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
   cp "$out/window.xml" "$out/legacy-picker-academy-preserved.xml"
