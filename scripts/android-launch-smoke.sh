@@ -262,4 +262,23 @@ if [[ ${CHECK_ANDROID_BACKUP:-0} == 1 ]]; then
   find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
   cp "$out/window.xml" "$out/legacy-picker-academy-preserved.xml"
   echo 'PASS: system picker imported the legacy fixture, explained what it cannot restore, and preserved existing academy progress.'
+
+  echo 'Pronunciation phase: verify the real Android microphone-denial flow.'
+  # The legacy fixture independently set the current phrase language to English.
+  find_ui '⌂ الرئيسية' exact tap-any
+  find_ui 'تحليل صوتي' exact tap
+  find_ui 'توقيت أصوات الإنجليزية' exact check
+  find_ui 'سجل وحلّل الأصوات' exact tap
+  find_ui "Don't allow" exact-ci check
+  grep -Eq 'package="com\.(google\.)?android\.permissioncontroller"' "$out/window.xml"
+  cp "$out/window.xml" "$out/microphone-permission-prompt.xml"
+  find_ui "Don't allow" exact-ci tap-any
+  find_ui 'تم رفض إذن الميكروفون' exact check
+  cp "$out/window.xml" "$out/microphone-denied.xml"
+  "${adb[@]}" shell dumpsys package com.linguax.app > "$out/microphone-package-permissions.txt"
+  grep -Eq 'android\.permission\.RECORD_AUDIO: granted=false' "$out/microphone-package-permissions.txt"
+  find_ui '⌂ الرئيسية' exact tap-any
+  find_ui 'افتح درس الأوفلاين' exact tap
+  find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
+  echo 'PASS: refusing the system microphone prompt showed Arabic feedback; the app stayed usable and retained the completed lesson.'
 fi
