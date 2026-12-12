@@ -122,9 +122,13 @@ find_ui 'راجع القاعدة' contains check
 find_ui 'am' exact tap
 find_ui 'إجابة صحيحة' contains check
 cp "$out/window.xml" "$out/answered.xml"
+echo "Persistence phase: verify the completed lesson count before force-stop."
+find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
+cp "$out/window.xml" "$out/progress-before-restart.xml"
 "${adb[@]}" shell am force-stop com.linguax.app
 "${adb[@]}" shell am start -W -n com.linguax.app/.MainActivity | tee "$out/restart.txt"
 grep -q 'Status: ok' "$out/restart.txt"
+echo "Persistence phase: verify the same completed lesson count after restart."
 find_ui 'افتح درس الأوفلاين' exact tap
 find_ui 'أكاديمية اللغات' contains check
 find_ui '1 / 12 دروس أجبت عنها بشكل صحيح' contains check
